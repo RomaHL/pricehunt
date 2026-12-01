@@ -1,0 +1,51 @@
+@use 'tokens';
+@use 'breakpoints';
+@use 'mixins';
+
+:host {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+
+.toolbar {
+  position: sticky;
+  top: 0;
+  z-index: tokens.$z-toolbar;
+  gap: tokens.$space-2;
+  padding-inline: tokens.$space-2;
+  background-color: var(--mat-sys-surface-container);
+
+  @include breakpoints.from(breakpoints.$tablet) {
+    padding-inline: tokens.$space-4;
+  }
+}
+
+.brand {
+  @include mixins.touch-target;
+  display: inline-flex;
+  align-items: center;
+  color: var(--mat-sys-primary);
+  font: var(--mat-sys-title-large);
+  text-decoration: none;
+}
+
+.nav {
+  display: flex;
+  gap: tokens.$space-1;
+  margin-inline-start: auto;
+}
+
+.nav-link {
+  @include mixins.touch-target;
+}
+
+.nav-link--active {
+  background-color: var(--mat-sys-secondary-container);
+  color: var(--mat-sys-on-secondary-container);
+}
+
+.content {
+  @include mixins.page-container;
+  flex: 1;
+}

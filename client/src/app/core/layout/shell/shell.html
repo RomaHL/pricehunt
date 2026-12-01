@@ -1,0 +1,21 @@
+<mat-toolbar class="toolbar" role="banner">
+  <a class="brand" routerLink="/search">PriceHunt</a>
+  <nav class="nav" aria-label="Main">
+    @for (link of links; track link.path) {
+      <a
+        mat-button
+        class="nav-link"
+        [routerLink]="link.path"
+        routerLinkActive="nav-link--active"
+        ariaCurrentWhenActive="page"
+      >
+        <mat-icon aria-hidden="true">{{ link.icon }}</mat-icon>
+        {{ link.label }}
+      </a>
+    }
+  </nav>
+</mat-toolbar>
+
+<main class="content">
+  <router-outlet />
+</main>
