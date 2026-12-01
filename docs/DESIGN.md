@@ -1,0 +1,597 @@
+# PriceHunt: Design Document
+
+| | |
+| --- | --- |
+| Status | Approved for implementation |
+| Scope | Home assignment, see `docs/ASSIGNMENT.md` |
+| Stack | ASP.NET Core (latest stable .NET, 10+), EF Core + SQLite, Angular (latest stable) + Angular Material |
+| Owner | Roman Hlibchuk |
+
+This document is the architectural source of truth. If the implementation has to deviate from it, the document is updated in the same commit.
+
+---
+
+## 1. Goals and non-goals
+
+### Goals
+
+1. A user searches shipping prices between two ports for a date range. Prices from up to seven suppliers appear progressively, always sorted from cheapest to most expensive.
+2. The server streams every supplier outcome as soon as it is known and never waits for the slowest supplier.
+3. Every search runs for at most 6 seconds, ends gracefully, and tells the client how it ended.
+4. Cancellation (client disconnect or a new search) stops all work on the server, down to each supplier call.
+5. Every search and every supplier outcome, including failures, is persisted and can be browsed in a filterable, sortable, paged history.
+6. The codebase is easy to read, run, test and extend by another engineer on day one.
+
+### Non-goals
+
+- Real supplier integrations, authentication, multi-tenancy, deployment.
+- Horizontal scaling of the search endpoint (one search lives on one server instance).
+- Currency conversion. All prices are USD.
+
+---
+
+## 2. Requirements summary
+
+| Area | Requirement | Where it is addressed |
+| --- | --- | --- |
+| Suppliers | 7 simulated suppliers behind one interface, 0.5-5 s delay, random price | 5.2 |
+| Suppliers | One fails ~30% of the time, one never responds | 5.2 |
+| Search API | Accepts locations, dates, supplier list; streams each response immediately | 5.3, 5.4 |
+| Search API | 6 s hard limit, graceful end, client is told the search ended | 5.3 |
+| Search API | Supplier failure is isolated | 5.3 |
+| Search API | Client cancel stops work and propagates to supplier calls | 5.3 |
+| Persistence | Search with parameters, selected suppliers, timestamp, final status | 5.6 |
+| Persistence | Every supplier outcome with price, response time, timestamp, failures included | 5.6 |
+| Persistence | EF Core, zero-install database, schema created on first run | 5.6 |
+| History API | Filter by start/end date, one/many/all suppliers, from/to location | 5.7 |
+| Client | Search form with all suppliers selected by default | 6.4 |
+| Client | Progressive, always sorted list without flicker or jumps | 6.5, 6.6 |
+| Client | Progress ("5 of 7 suppliers responded") and clear final state | 6.5 |
+| Client | New search cancels the previous one; stale results never leak | 6.3 |
+| Client | History screen: date range, supplier multi-select, sortable paged table | 6.7 |
+| Extra | Responsive layout down to 360 px | 6.8 |
+
+---
+
+## 3. Architecture overview
+
+```mermaid
+flowchart LR
+    subgraph Browser
+        UI[Angular app<br/>Search page / History page]
+        SSE[SseClient<br/>fetch + ReadableStream]
+        UI --> SSE
+    end
+
+    subgraph Server[ASP.NET Core API]
+        EP[POST /api/search<br/>SSE endpoint]
+        SS[SearchSession]
+        CH[(Channel of<br/>supplier outcomes)]
+        SUP[Suppliers 1..7<br/>ISupplier]
+        REC[ISearchRecorder]
+        HIS[GET /api/history]
+        REF[GET /api/suppliers<br/>GET /api/locations]
+    end
+
+    DB[(SQLite<br/>pricehunt.db)]
+
+    SSE -- POST, text/event-stream --> EP
+    EP --> SS
+    SS -- fan out, linked CancellationToken --> SUP
+    SUP -- outcome --> CH
+    CH --> SS
+    SS -- events --> EP
+    SS --> REC --> DB
+    UI -- REST --> HIS --> DB
+    UI -- REST --> REF
+```
+
+Key ideas:
+
+- **Fan-out / fan-in through a channel.** Every supplier call runs in its own task and writes exactly one outcome into a `Channel`. A single reader turns outcomes into events. This gives arrival-order streaming, natural isolation and a single place that touches the database.
+- **One cancellation token tree.** `RequestAborted` and a 6 s deadline are linked into one token that is passed to every supplier. Whichever fires first is recorded as the end reason.
+- **SSE over POST.** The client opens one HTTP request per search and reads `text/event-stream` with `fetch`. Aborting the request is the cancellation signal.
+
+---
+
+## 4. Repository layout
+
+```
+pricehunt/
+├── README.md
+├── CLAUDE.md                     # rules for AI-assisted development
+├── PriceHunt.slnx                # or .sln, whichever the SDK creates by default
+├── global.json                   # pins the SDK major version
+├── Directory.Build.props         # nullable, warnings as errors, analyzers
+├── Directory.Packages.props      # central NuGet versions
+├── .editorconfig
+├── .github/workflows/ci.yml
+├── docs/
+│   ├── ASSIGNMENT.md
+│   ├── DESIGN.md                 # this file
+│   ├── AI_USAGE.md
+│   └── REQUIREMENTS_TRACE.md
+├── server/
+│   ├── PriceHunt.Api/
+│   └── PriceHunt.Api.Tests/
+└── client/                       # Angular workspace
+```
+
+Two runnable projects, one command each:
+
+- `dotnet run --project server/PriceHunt.Api` (http://localhost:5080)
+- `cd client && npm start` (http://localhost:4200, proxies `/api` to the server)
+
+---
+
+## 5. Server design
+
+### 5.1 Project structure: vertical slices
+
+```
+server/PriceHunt.Api/
+├── Program.cs                    # composition root only: AddXxx() / MapXxx() calls
+├── Common/
+│   ├── Endpoints/                # IEndpointModule-style registration helpers
+│   ├── Errors/                   # global exception handler, ProblemDetails
+│   └── Time/                     # TimeProvider registration
+├── Features/
+│   ├── Reference/                # GET /api/suppliers, GET /api/locations, port catalog
+│   ├── Search/                   # endpoint, request, validator, SearchSession, events, status
+│   └── History/                  # endpoint, query, handler, sorting, DTOs, search details
+├── Suppliers/                    # ISupplier, SimulatedSupplier, options, registry, DI extension
+└── Persistence/                  # DbContext, entities, configurations, migrations, EfSearchRecorder
+```
+
+Rules:
+
+- Each feature owns its endpoint, contracts, validation and logic. A feature exposes two extension methods: `services.AddSearchFeature()` and `app.MapSearchEndpoints()`. `Program.cs` stays a list of these calls.
+- Dependencies point inward: features depend on `Suppliers` and on interfaces such as `ISearchRecorder`. Only `Persistence` knows EF Core.
+- Classes are `sealed` and `internal` unless there is a reason otherwise. DTOs are `record`s. File-scoped namespaces, nullable enabled, warnings as errors.
+
+**Why a single API project instead of Domain/Application/Infrastructure projects.** The domain is small and the assignment asks for two runnable projects. Slices with strict folder boundaries give the same separation with less ceremony. If the service grew, `Suppliers` and `Persistence` are the natural first candidates to move into their own projects; nothing in their API would need to change.
+
+### 5.2 Suppliers
+
+```csharp
+public interface ISupplier
+{
+    string Id { get; }
+    string Name { get; }
+    Task<SupplierQuote> GetQuoteAsync(SupplierQuoteRequest request, CancellationToken cancellationToken);
+}
+
+public sealed record SupplierQuote(decimal Price, string Currency);
+```
+
+The simulation is configuration driven. One `SimulatedSupplier` class implements all behaviours:
+
+| Behaviour | What it does |
+| --- | --- |
+| `Normal` | `Task.Delay(random 500-5000 ms, timeProvider, ct)`, then a random price |
+| `Flaky` | Same delay, then throws `SupplierUnavailableException` with probability `FailureRate` (0.3) |
+| `Silent` | `Task.Delay(Timeout.InfiniteTimeSpan, timeProvider, ct)`. Never completes, always honours cancellation |
+
+```jsonc
+// appsettings.json
+"Suppliers": {
+  "MinDelayMs": 500,
+  "MaxDelayMs": 5000,
+  "MinPrice": 200.00,
+  "MaxPrice": 5000.00,
+  "Currency": "USD",
+  "Seed": null,                         // set a number for reproducible demos
+  "Items": [
+    { "Id": "bluewake",   "Name": "Bluewake Freight",    "Behavior": "Normal" },
+    { "Id": "coralbay",   "Name": "Coralbay Lines",      "Behavior": "Normal" },
+    { "Id": "driftwood",  "Name": "Driftwood Cargo",     "Behavior": "Normal" },
+    { "Id": "ironkeel",   "Name": "Ironkeel Logistics",  "Behavior": "Normal" },
+    { "Id": "saltmarsh",  "Name": "Saltmarsh Shipping",  "Behavior": "Normal" },
+    { "Id": "stormpetrel","Name": "Stormpetrel Freight", "Behavior": "Flaky", "FailureRate": 0.3 },
+    { "Id": "quietharbor","Name": "Quiet Harbor Lines",  "Behavior": "Silent" }
+  ]
+}
+```
+
+- `SuppliersOptions` is bound with `ValidateDataAnnotations()` and `ValidateOnStart()`: unique ids, min < max, rate in [0, 1].
+- Randomness comes from an injectable `IRandomSource` so tests are deterministic.
+- `ISupplierRegistry` exposes all registered `ISupplier` instances by id. It is built from DI (`IEnumerable<ISupplier>`), so a real supplier class registered with `services.AddSupplier<AcmeSupplier>()` appears next to the simulated ones with no other change.
+- Lifetimes: suppliers and the registry are singletons (stateless, thread safe). `TimeProvider.System` is a singleton and is replaced by `FakeTimeProvider` in tests.
+
+### 5.3 Search session: orchestration, timeout, cancellation
+
+`SearchSession` owns one search from start to end. It is created per request by `ISearchSessionFactory`.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant C as Client
+    participant E as Search endpoint
+    participant S as SearchSession
+    participant P as Suppliers (parallel)
+    participant R as ISearchRecorder
+
+    C->>E: POST /api/search (Accept: text/event-stream)
+    E->>E: validate request (400 before streaming starts)
+    E->>S: start(request, RequestAborted)
+    S->>R: StartAsync (status Running)
+    S-->>C: search-started
+    par each selected supplier
+        S->>P: GetQuoteAsync(linkedToken)
+        P-->>S: outcome via Channel
+        S-->>C: quote / supplier-failed
+        S->>R: RecordOutcomeAsync
+    end
+    alt all suppliers answered
+        S-->>C: search-ended (Completed)
+    else 6 s deadline
+        S->>P: cancel
+        S-->>C: search-ended (TimedOut)
+    else client aborted
+        S->>P: cancel
+    end
+    S->>R: RecordNoResponses + CompleteAsync(status)
+```
+
+**Mechanics**
+
+1. `deadlineCts = new CancellationTokenSource(options.Timeout, timeProvider)` and `linkedCts = CreateLinkedTokenSource(requestAborted, deadlineCts.Token)`.
+2. `SearchEndReason` registers callbacks on both source tokens. The first one to fire wins via `Interlocked.CompareExchange`, so the status is deterministic even when both fire at almost the same moment.
+3. For every selected supplier a task runs `GetQuoteAsync(linkedCts.Token)` inside its own `try/catch` and writes exactly one `SupplierOutcome` (`Succeeded` or `Failed`) to an unbounded channel (`SingleReader = true`). Cancellation of the supplier is not an outcome; it simply ends the task. A failure never escapes the task, which is what isolates suppliers from each other.
+4. When all supplier tasks finish, the writer is completed. The session loop reads outcomes until the channel completes (Completed) or the linked token fires (TimedOut or Cancelled).
+5. For each outcome the session first publishes the event, then persists it. Streaming latency is never blocked by the database. A persistence error is logged and does not break the stream.
+6. In `finally` the session cancels the linked token, awaits all supplier tasks (exceptions observed), records a `NoResponse` row for every supplier without an outcome and completes the search with the final status. Persistence in `finally` uses its own token with a short timeout, never `RequestAborted`, otherwise a cancelled search could not be saved as `Cancelled`.
+
+**Why the session produces into an output channel instead of being an `async` iterator itself.** C# does not allow `yield return` inside a `try` block that has a `catch`, and the session needs `catch (OperationCanceledException)` around its read loop. The session therefore runs as a task that writes `SearchEvent`s into an output channel; the endpoint returns `outputChannel.Reader.ReadAllAsync()` wrapped in an iterator whose `finally` awaits the session task. This also means the session finishes its bookkeeping even when nobody reads anymore.
+
+**Why `Channel` instead of a `Task.WhenAny` loop.** `WhenAny` in a loop is O(n²) and mixes ordering with cancellation handling. A channel gives arrival order for free, a single consumer (one writer to the database) and a clean completion signal.
+
+**Status rules**
+
+| Final status | Condition |
+| --- | --- |
+| `Completed` | Every selected supplier produced an outcome (success or failure) before the deadline |
+| `TimedOut` | The 6 s deadline fired first. Results collected so far stay valid |
+| `Cancelled` | The client disconnected first (abort, new search, closed tab) |
+
+A search that includes the `Silent` supplier can never be `Completed`. This is expected and visible in the UI.
+
+**Response time** is measured with `timeProvider.GetTimestamp()` from the moment the supplier call starts to the moment its outcome is produced.
+
+**An outcome that arrives exactly at the deadline** may lose the race. The deadline is authoritative: such a supplier is recorded as `NoResponse`.
+
+### 5.4 Streaming protocol (SSE)
+
+Endpoint: `POST /api/search`, request `Content-Type: application/json`, response `Content-Type: text/event-stream`. Implemented with `TypedResults.ServerSentEvents`. Response compression is disabled for this route and each event is flushed immediately.
+
+Request:
+
+```json
+{
+  "fromLocation": "NLRTM",
+  "toLocation": "CNSHA",
+  "fromDate": "2026-12-10",
+  "toDate": "2026-12-20",
+  "supplierIds": ["bluewake", "coralbay", "stormpetrel"]
+}
+```
+
+`supplierIds` omitted means all suppliers. An explicitly empty array is a validation error.
+
+Validation (returns `400 application/problem+json` before the stream starts): both locations exist in the catalog and differ, `fromDate <= toDate`, every supplier id is known, no duplicates.
+
+Events. Every payload carries `searchId`, so the client can drop anything that does not belong to the current search.
+
+```text
+event: search-started
+data: {"searchId":"6f1c...","startedAt":"2026-12-02T10:00:00Z","timeoutMs":6000,
+       "suppliers":[{"id":"bluewake","name":"Bluewake Freight"}, ...]}
+
+event: quote
+data: {"searchId":"6f1c...","supplierId":"bluewake","supplierName":"Bluewake Freight",
+       "price":1835.40,"currency":"USD","responseTimeMs":1820,"receivedAt":"2026-12-02T10:00:01.82Z"}
+
+event: supplier-failed
+data: {"searchId":"6f1c...","supplierId":"stormpetrel","supplierName":"Stormpetrel Freight",
+       "reason":"Supplier unavailable","responseTimeMs":2410,"receivedAt":"..."}
+
+event: search-ended
+data: {"searchId":"6f1c...","status":"TimedOut","totalCount":7,"respondedCount":6,
+       "succeededCount":5,"failedCount":1,"noResponseCount":1,"durationMs":6001}
+```
+
+`reason` is a safe, user-facing message. Exception details stay in the server log.
+
+### 5.5 Why SSE
+
+| Option | Verdict |
+| --- | --- |
+| **SSE over POST with fetch** | Chosen. One-way server to client is exactly the shape of the problem. Plain HTTP, works through proxies, trivial to test with `curl -N`. One request per search makes cancellation obvious: abort the request. |
+| SignalR | Bidirectional hub, connection management, groups and a client library for a problem that is one request with a streamed response. Cancellation of one search on a shared connection needs extra protocol. |
+| WebSockets | Same as SignalR without the conveniences. Custom framing and lifecycle. |
+| Long polling | Extra round trips, server-side buffering of results, more state. |
+| `EventSource` (browser SSE API) | GET only, no request body, auto-reconnect would silently start a new search. That is why the client uses `fetch` with a stream reader instead. |
+| gRPC server streaming | Needs gRPC-Web and a proxy in the browser. Too much setup for the "one command to run" requirement. |
+
+### 5.6 Persistence
+
+EF Core with SQLite, file `pricehunt.db` next to the application (connection string in `appsettings.json`). Migrations live in `Persistence/Migrations` and are applied with `Database.MigrateAsync()` at startup, so a fresh clone creates the schema on first run.
+
+```mermaid
+erDiagram
+    Searches ||--o{ SearchSuppliers : selects
+    Searches ||--o{ SupplierResponses : produces
+
+    Searches {
+        guid Id PK
+        string FromLocation "port code, 5"
+        string ToLocation "port code, 5"
+        date FromDate
+        date ToDate
+        datetime CreatedAtUtc
+        datetime CompletedAtUtc "nullable"
+        string Status "Running|Completed|TimedOut|Cancelled"
+        int SupplierCount
+    }
+    SearchSuppliers {
+        guid SearchId PK, FK
+        string SupplierId PK
+    }
+    SupplierResponses {
+        long Id PK
+        guid SearchId FK
+        string SupplierId
+        string SupplierName "snapshot"
+        string Status "Succeeded|Failed|NoResponse"
+        long PriceCents "nullable"
+        string Currency "nullable, 3"
+        int ResponseTimeMs "nullable"
+        string ErrorMessage "nullable, 256"
+        datetime ReceivedAtUtc
+    }
+```
+
+Indexes:
+
+- `SupplierResponses (ReceivedAtUtc)`: the default history query.
+- `SupplierResponses (SupplierId, ReceivedAtUtc)`: supplier filter with date range.
+- `SupplierResponses (SearchId)`: search details.
+- `Searches (FromLocation, ToLocation)`: route filter.
+
+Type decisions:
+
+- **Money as `PriceCents` (long).** The EF Core SQLite provider cannot translate `ORDER BY` or comparisons on `decimal`. Integer cents are exact, sortable and portable to any database. The API exposes `decimal`.
+- **Time as UTC `DateTime`.** The provider cannot order `DateTimeOffset`. All timestamps are written in UTC and a value converter marks them `DateTimeKind.Utc` on read.
+- **Enums as strings.** The database stays readable with `sqlite3` and survives enum reordering.
+- **`SupplierName` is a snapshot.** Suppliers come from configuration and may be renamed; history must show what the user saw.
+- **`NoResponse` rows** use the search end time as `ReceivedAtUtc` and have no price or response time. History stays complete: every selected supplier has exactly one row per search.
+
+Concurrency: `ISearchRecorder` is implemented by `EfSearchRecorder`, which uses `IDbContextFactory<PriceHuntDbContext>` and creates one short-lived context per operation. Only the session loop calls the recorder, so a `DbContext` is never shared between threads.
+
+### 5.7 History API
+
+`GET /api/history`
+
+| Parameter | Type | Notes |
+| --- | --- | --- |
+| `startDate` | ISO 8601 date-time with offset | Inclusive. Optional |
+| `endDate` | ISO 8601 date-time with offset | Exclusive. Optional |
+| `supplierIds` | repeated string | Empty means all |
+| `fromLocation`, `toLocation` | port code | Optional |
+| `statuses` | repeated `Succeeded/Failed/NoResponse` | Optional, empty means all |
+| `sortBy` | `date`, `route`, `supplier`, `price`, `responseTime` | Default `date` |
+| `sortDirection` | `asc`, `desc` | Default `desc` |
+| `page`, `pageSize` | int | Defaults 1 and 20, `pageSize` max 100 |
+
+The client turns the selected calendar days into instants in the user's time zone (start of first day, start of the day after the last day). That way "1 December" means 1 December for the user, not in UTC.
+
+Response:
+
+```json
+{
+  "items": [
+    {
+      "id": 1042,
+      "searchId": "6f1c...",
+      "receivedAt": "2026-12-02T10:00:01.82Z",
+      "from": { "code": "NLRTM", "name": "Rotterdam" },
+      "to":   { "code": "CNSHA", "name": "Shanghai" },
+      "supplierId": "bluewake",
+      "supplierName": "Bluewake Freight",
+      "status": "Succeeded",
+      "price": 1835.40,
+      "currency": "USD",
+      "responseTimeMs": 1820
+    }
+  ],
+  "page": 1,
+  "pageSize": 20,
+  "totalCount": 318
+}
+```
+
+Rules:
+
+- Sorting is whitelisted and always has `Id` as a stable secondary key, so paging never repeats or skips rows.
+- `route` sorts by from code, then to code. `price` puts rows without a price last in both directions.
+- Everything is translated to SQL; the handler is tested to make sure no client-side evaluation happens.
+
+`GET /api/searches/{id}` returns one search with all its supplier rows. It backs the "search details" view in the history screen.
+
+### 5.8 Reference data
+
+- `GET /api/suppliers` returns `[{ "id", "name" }]` from the registry.
+- `GET /api/locations` returns a static catalog of ~15 major ports with UN/LOCODE codes (Rotterdam NLRTM, Shanghai CNSHA, Singapore SGSIN, Los Angeles USLAX, Hamburg DEHAM, Constanta ROCND, Odesa UAODS, ...).
+
+### 5.9 Cross-cutting concerns
+
+- **Configuration:** `SearchOptions` (`Timeout`, default 6 s) and `SuppliersOptions`, both validated on start.
+- **Errors:** global exception handler returning `ProblemDetails`; validation errors as `ValidationProblem`.
+- **Logging:** structured logs with a `searchId` scope: search started, every outcome with duration, final status.
+- **API docs:** built-in OpenAPI document plus Scalar UI at `/scalar` in Development. The SSE contract is documented in this file because OpenAPI does not describe event streams well.
+- **CORS:** not needed in development (Angular dev proxy). In production the client would be served by the API or a CORS policy would be added.
+- **Analyzers:** `TreatWarningsAsErrors`, nullable, .NET analyzers at recommended level.
+
+### 5.10 Server testing
+
+| Level | Tool | What it covers |
+| --- | --- | --- |
+| Unit | xUnit + `FakeTimeProvider` + fake suppliers | Session: arrival order, isolation of failures, deadline gives `TimedOut`, client cancel gives `Cancelled` and cancels supplier tokens, all answered gives `Completed`, `NoResponse` rows |
+| Unit | xUnit | `SimulatedSupplier` behaviours with a seeded random source, request validator |
+| Integration | `WebApplicationFactory` + in-memory SQLite (shared open connection) | SSE endpoint end to end, persistence of every status, history filters, each sort column, paging |
+
+Time is never real in unit tests: `FakeTimeProvider.Advance` drives delays and the deadline, so the suite is fast and stable.
+
+---
+
+## 6. Client design
+
+### 6.1 Principles
+
+- Standalone components, zoneless change detection, `OnPush` everywhere, signals for state.
+- RxJS only at the edges: HTTP, the SSE stream and `switchMap` orchestration. Values are exposed to templates as signals.
+- Smart pages and presentational components. Presentational components use `input()` / `output()` and know nothing about services.
+- Strict TypeScript, typed reactive forms, no `any`.
+- `angular-eslint` + Prettier.
+
+### 6.2 Structure
+
+```
+client/src/
+├── app/
+│   ├── app.config.ts
+│   ├── app.routes.ts                    # lazy routes: /search (default), /history
+│   ├── core/
+│   │   ├── api/                         # typed API clients and DTOs, one file per resource
+│   │   ├── sse/                         # sse-parser.ts (pure), sse-client.ts (fetch + abort)
+│   │   └── layout/                      # shell with toolbar and navigation
+│   ├── features/
+│   │   ├── search/
+│   │   │   ├── search.page.ts           # container
+│   │   │   ├── search.store.ts          # signal store, provided at route level
+│   │   │   ├── components/              # search-form, search-progress, supplier-status-strip,
+│   │   │   │                            # results-list, result-card
+│   │   │   └── lib/                     # sorted-insert.ts, flip-list.directive.ts
+│   │   └── history/
+│   │       ├── history.page.ts
+│   │       ├── history.store.ts
+│   │       ├── history-query-params.ts  # URL <-> filter state mapping (pure, tested)
+│   │       └── components/              # history-filters, history-table, history-card-list,
+│   │                                    # search-details-dialog
+│   └── shared/                          # status-chip, duration pipe, route label, small UI pieces
+└── styles/
+    ├── _tokens.scss                     # spacing, radii, z-index, motion durations
+    ├── _breakpoints.scss                # 600px, 960px + mixins
+    ├── _mixins.scss
+    ├── _theme.scss                      # Angular Material theme
+    └── styles.scss
+```
+
+### 6.3 Search stream and stale-result protection
+
+`SseClient.stream<T>(url, body)` returns a cold `Observable<SseMessage>`:
+
+- `fetch` with `Accept: text/event-stream` and an `AbortController`.
+- `response.body` is piped through `TextDecoderStream` into the incremental `SseParser`, which handles frames split across chunks and several frames in one chunk.
+- Teardown (unsubscribe) calls `abort()`. The server sees `RequestAborted`.
+- HTTP 400 becomes a typed validation error; network failures become a stream error.
+
+Three independent guards keep old results out of a new search:
+
+1. **Abort.** `switchMap` unsubscribes the previous stream, which aborts its request.
+2. **Search id.** The store accepts an event only if `event.searchId === currentSearchId()`. Bytes that were already read before the abort are dropped here.
+3. **Reset.** Starting a search clears results and counters before the first event of the new search arrives.
+
+### 6.4 Search form
+
+Fields: from port, to port (autocomplete over `/api/locations`), from date, to date (date pickers), suppliers (checkbox list, all selected by default, "select all / none"). Validators: required, different ports, `fromDate <= toDate`, at least one supplier. A new search can be started at any time; a Cancel button aborts the current one.
+
+### 6.5 Search store and progress
+
+`SearchStore` (route-provided service) holds private writable signals and exposes read-only signals and `computed` values:
+
+- `status`: `idle | running | completed | timedOut | cancelled | error`
+- `results`: quotes sorted by price
+- `suppliers`: per-supplier state `pending | succeeded | failed | noResponse`
+- `respondedCount`, `totalCount`, `failedCount`, `cheapest`
+
+The progress area shows "5 of 7 suppliers responded", a progress bar, the failed count, a final chip (Completed / Timed out / Cancelled) and a compact supplier status strip so a silent or failed supplier is obvious.
+
+### 6.6 Sorted list without flicker
+
+- **Sorted insertion.** Each quote is inserted at its position found by binary search (price, then `receivedAt`). The list is never fully re-sorted; a new array is produced so signals notify.
+- **Stable identity.** `@for (... ; track item.key)` with `key = searchId + supplierId`, so existing DOM nodes are moved, not recreated.
+- **FLIP animation.** `FlipListDirective` records each row's position before an update, lets Angular render, then animates the difference with `element.animate({ transform: [translateY(delta), none] })` (Web Animations API, ~200 ms). New rows fade in. Animations are skipped when `prefers-reduced-motion` is set.
+
+### 6.7 History screen
+
+- The URL is the source of truth: filters, sort and page live in query params, so the view survives reload and can be shared. `history-query-params.ts` maps URL to state and back.
+- One stream combines filters, sort and page; `switchMap` drops stale responses.
+- Desktop: `mat-table` with `matSort` on every column (Date, Route, Supplier, Price, Response Time, Status) and `mat-paginator`, all server side.
+- Rows with `Failed` or `NoResponse` show a status chip instead of a price.
+- Clicking a row opens search details (`GET /api/searches/{id}`).
+- Dates are shown in local time.
+
+### 6.8 Responsive design
+
+- Mobile first. Breakpoints: `< 600px` phone, `600-959px` tablet, `>= 960px` desktop, defined once in `_breakpoints.scss`.
+- Usable at 360 px: no horizontal page scroll, touch targets at least 44 px.
+- Search: form in one column on phones, results as cards, progress stays visible at the top while scrolling.
+- History: filters in a collapsible panel on phones; the table becomes a card list with a sort select. The structural switch uses CDK `BreakpointObserver`; spacing and layout use SCSS mixins.
+
+### 6.9 Accessibility
+
+- Progress and final status are announced through an `aria-live="polite"` region.
+- All controls are reachable by keyboard; focus is visible.
+- Status is never conveyed by color alone (chip text plus icon).
+
+### 6.10 Client testing
+
+| Level | What it covers |
+| --- | --- |
+| Unit | `SseParser` (split frames, multiple frames, comments), `sortedInsert`, `history-query-params` |
+| Store | Stale `searchId` events ignored, counters, final status, reset on new search |
+| Component | Results render in order, final chip, history table requests on sort and page |
+| E2E (Playwright) | Live search shows sorted results and a final state; a second search replaces the first |
+
+---
+
+## 7. Extensibility guide
+
+| Task | What to change |
+| --- | --- |
+| Add a simulated supplier | One entry in `Suppliers:Items` in `appsettings.json` |
+| Add a real supplier | A class implementing `ISupplier` (typed `HttpClient` + resilience pipeline) and `services.AddSupplier<T>()` |
+| Change the time limit | `Search:Timeout` in configuration |
+| Add a history filter | Parameter on `HistoryQuery`, one `Where` in the handler, a field in `history-filters` and in `history-query-params.ts` |
+| Add an SSE event | A record in `Features/Search/Events`, a case in the client `SearchEvent` union and in `SearchStore` |
+| Move to PostgreSQL | Swap the provider in `Persistence`, regenerate migrations. Schema types already avoid SQLite-only tricks |
+
+---
+
+## 8. Decision log
+
+| # | Decision | Alternatives | Reason |
+| --- | --- | --- | --- |
+| 1 | SSE over POST read with `fetch` | SignalR, WebSockets, long polling, `EventSource` | Matches one-way streaming, cancellation equals aborting the request, zero extra infrastructure |
+| 2 | `Channel` fan-in with a single reader | `Task.WhenAny` loop, `Parallel.ForEachAsync` | Arrival order, isolation, one database writer, clean completion |
+| 3 | Linked token: `RequestAborted` + deadline | Separate timers per supplier | One cancellation tree reaches every supplier call |
+| 4 | First-wins end reason tracker | Checking tokens after the fact | Deterministic status when timeout and disconnect race |
+| 5 | Publish then persist | Persist then publish | Streaming latency is the user-facing priority; persistence errors are logged |
+| 6 | Money in cents, UTC `DateTime` | `decimal`, `DateTimeOffset` | SQLite provider cannot order those types |
+| 7 | Vertical slices in one API project | Clean Architecture with 4 projects | Same boundaries, less ceremony for this size |
+| 8 | Config-driven simulated suppliers | One class per supplier | Adding or tuning a supplier is a config change |
+| 9 | Signal stores, no NgRx | NgRx Store / SignalStore | Two screens with local state; a store library would add more code than it saves |
+| 10 | URL as history state | Component state | Reload-safe and shareable |
+| 11 | `TimeProvider` everywhere | `DateTime.UtcNow`, real delays in tests | Deterministic, fast tests of timeouts |
+
+---
+
+## 9. Known trade-offs and future work
+
+- A search is bound to one server instance. Scaling out would need sticky sessions or moving sessions to a worker with a message bus.
+- Persistence writes one row per outcome. Under high load this would be batched.
+- Client DTOs are written by hand. With a growing API they would be generated from the OpenAPI document.
+- No retries for failed suppliers: within a 6 s budget a retry mostly adds load. A real integration would use a resilience pipeline with a per-attempt timeout.
+- No rate limiting. A public deployment would limit concurrent searches per client.
+- History reads are unbounded by time when no dates are given; a production version would require a range or cap it.

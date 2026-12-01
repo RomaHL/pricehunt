@@ -1,0 +1,5 @@
+# JetBrains
+.idea/
+*.DotSettings.user
+# macOS
+.DS_Store
