@@ -1,0 +1,30 @@
+using PriceHunt.Api.Common.Errors;
+using PriceHunt.Api.Common.Health;
+using PriceHunt.Api.Common.OpenApi;
+using PriceHunt.Api.Common.Time;
+using PriceHunt.Api.Features.History;
+using PriceHunt.Api.Features.Reference;
+using PriceHunt.Api.Features.Search;
+
+var builder = WebApplication.CreateBuilder(args);
+
+builder.Services
+    .AddErrorHandling()
+    .AddTimeProvider()
+    .AddHealth()
+    .AddApiDocumentation()
+    .AddReferenceFeature()
+    .AddSearchFeature()
+    .AddHistoryFeature();
+
+var app = builder.Build();
+
+app.UseErrorHandling();
+
+app.MapHealth();
+app.MapApiDocumentation();
+app.MapReferenceEndpoints();
+app.MapSearchEndpoints();
+app.MapHistoryEndpoints();
+
+await app.RunAsync();

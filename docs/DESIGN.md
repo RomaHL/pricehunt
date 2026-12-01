@@ -134,6 +134,8 @@ server/PriceHunt.Api/
 ├── Common/
 │   ├── Endpoints/                # IEndpointModule-style registration helpers
 │   ├── Errors/                   # global exception handler, ProblemDetails
+│   ├── Health/                   # GET /api/health (built-in health checks)
+│   ├── OpenApi/                  # OpenAPI document, Scalar UI in Development
 │   └── Time/                     # TimeProvider registration
 ├── Features/
 │   ├── Reference/                # GET /api/suppliers, GET /api/locations, port catalog
