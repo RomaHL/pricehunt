@@ -15,7 +15,8 @@ This project was built with Claude Code (Anthropic) as a pair programmer. The ru
 **Decided by me**
 
 - Stage scope and the full list of skeleton requirements.
-- Accepted defaults proposed in the plan: `Common/Health` folder, `ph` component prefix, Node 24 LTS in CI, `npm ci` in `prestart`, `Suppliers`/`Persistence` folders and `REQUIREMENTS_TRACE.md` deferred to later stages.
+- Made the key decisions (SSE, statuses, history semantics, UI library, mobile support,
+  code style rules), reviewed and approved the design.
 
 ## 2026-12-01 · Stage 1: Suppliers and reference data
 
@@ -31,3 +32,6 @@ This project was built with Claude Code (Anthropic) as a pair programmer. The ru
 
 - Approved the stage plan and the three resolutions of gaps in DESIGN.md: the `SupplierQuoteRequest` shape, splitting validation between annotations and `IValidateOptions`, and composing the registry from simulated suppliers plus `AddSupplier<T>()` registrations.
 - Accepted the proposed defaults: the `/api/locations` shape, the 15-port list, inclusive delay bounds, prices in whole cents.
+- Reviewed the cancellation flow, found that the timeout status was lost when
+  the client disconnected at the same moment, asked for a first-wins tracker;
+  verified streaming manually with curl and Ctrl+C.
