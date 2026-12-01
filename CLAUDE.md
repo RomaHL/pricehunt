@@ -25,6 +25,7 @@ cd client && npm run e2e                        # Playwright, needs both apps ru
 - Before you say a stage is done: build both projects, run all tests, run lint.
 - After each stage append an entry to `docs/AI_USAGE.md`: date, stage, what you generated, what I decided or changed myself.
 - If you are unsure about a requirement, ask me in chat. Do not guess silently.
+- When updating docs/AI_USAGE.md, write only the AI part yourself and ask me what I did in this stage. Never invent my contribution.
 
 ## Architecture rules
 
@@ -66,3 +67,4 @@ cd client && npm run e2e                        # Playwright, needs both apps ru
 - Conventional Commits: `feat`, `fix`, `refactor`, `test`, `docs`, `chore`, `ci`, with a scope (`server`, `client`, `docs`, `ci`).
 - Small logical commits. One commit does one thing. Show me the commit plan before committing.
 - Never commit `pricehunt.db`, `node_modules`, `bin`, `obj`, secrets or local settings.
+- Do not add Co-Authored-By trailers or "Generated with Claude Code" lines to commit messages or PR descriptions.
