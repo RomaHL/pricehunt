@@ -426,7 +426,7 @@ Rules:
 ### 5.8 Reference data
 
 - `GET /api/suppliers` returns `[{ "id", "name" }]` from the registry.
-- `GET /api/locations` returns a static catalog of ~15 major ports with UN/LOCODE codes (Rotterdam NLRTM, Shanghai CNSHA, Singapore SGSIN, Los Angeles USLAX, Hamburg DEHAM, Constanta ROCND, Odesa UAODS, ...).
+- `GET /api/locations` returns `[{ "code", "name", "country" }]`: a static catalog of 15 major ports with UN/LOCODE codes (Rotterdam NLRTM, Shanghai CNSHA, Singapore SGSIN, Los Angeles USLAX, Hamburg DEHAM, Constanta ROCND, Odesa UAODS, ...). The catalog is `IPortCatalog` (singleton) in `Features/Reference`; the search validator uses it to check location codes.
 
 ### 5.9 Cross-cutting concerns
 
