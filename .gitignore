@@ -1,5 +1,27 @@
 # JetBrains
 .idea/
 *.DotSettings.user
+
+# VS Code
+.vscode/
+
 # macOS
 .DS_Store
+
+# .NET
+bin/
+obj/
+*.user
+*.suo
+TestResults/
+
+# Node / Angular
+node_modules/
+dist/
+.angular/
+coverage/
+
+# SQLite
+*.db
+*.db-shm
+*.db-wal
