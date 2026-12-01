@@ -164,6 +164,8 @@ public interface ISupplier
 }
 
 public sealed record SupplierQuote(decimal Price, string Currency);
+
+public sealed record SupplierQuoteRequest(string FromLocation, string ToLocation, DateOnly FromDate, DateOnly ToDate);
 ```
 
 The simulation is configuration driven. One `SimulatedSupplier` class implements all behaviours:
@@ -195,10 +197,11 @@ The simulation is configuration driven. One `SimulatedSupplier` class implements
 }
 ```
 
-- `SuppliersOptions` is bound with `ValidateDataAnnotations()` and `ValidateOnStart()`: unique ids, min < max, rate in [0, 1].
-- Randomness comes from an injectable `IRandomSource` so tests are deterministic.
-- `ISupplierRegistry` exposes all registered `ISupplier` instances by id. It is built from DI (`IEnumerable<ISupplier>`), so a real supplier class registered with `services.AddSupplier<AcmeSupplier>()` appears next to the simulated ones with no other change.
-- Lifetimes: suppliers and the registry are singletons (stateless, thread safe). `TimeProvider.System` is a singleton and is replaced by `FakeTimeProvider` in tests.
+- `SuppliersOptions` is validated on start (`ValidateOnStart()`) in two layers. DataAnnotations (`ValidateDataAnnotations()`) cover single fields: positive delays, price range, a 3-letter currency. `SuppliersOptionsValidator : IValidateOptions<SuppliersOptions>` covers what annotations cannot: unique ids (case-insensitive), min < max for delay and price, a non-empty item list, every `Flaky` item has a `FailureRate`, rates in [0, 1]. Decimal range limits are parsed in the invariant culture so startup does not depend on the machine's locale.
+- Delays are drawn in whole milliseconds, inclusive of both bounds. Prices are drawn in whole cents, so they always have two decimals and map exactly to `PriceCents`.
+- Randomness comes from an injectable `IRandomSource` so tests are deterministic. `SystemRandomSource` uses `Seed` when set and locks around each draw, because a seeded `Random` is not thread-safe.
+- `ISupplierRegistry` exposes all suppliers by id (case-insensitive) in a stable order. It combines two sources: the simulated suppliers that `SimulatedSupplierFactory` builds from the validated options (in configuration order), followed by every `ISupplier` registered in DI with `services.AddSupplier<AcmeSupplier>()`. A real supplier therefore appears next to the simulated ones with no other change. A duplicate id across both sources throws when the registry is built.
+- Lifetimes: suppliers, the factory, the random source and the registry are singletons (no per-call state, thread safe). Options are read through `IOptions<T>` because configuration does not change at runtime. `TimeProvider.System` is a singleton and is replaced by `FakeTimeProvider` in tests. A real HTTP supplier is a singleton too, so it takes `IHttpClientFactory` rather than a typed `HttpClient`.
 
 ### 5.3 Search session: orchestration, timeout, cancellation
 

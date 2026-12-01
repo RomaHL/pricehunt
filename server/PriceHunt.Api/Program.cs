@@ -5,6 +5,7 @@ using PriceHunt.Api.Common.Time;
 using PriceHunt.Api.Features.History;
 using PriceHunt.Api.Features.Reference;
 using PriceHunt.Api.Features.Search;
+using PriceHunt.Api.Suppliers;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -13,6 +14,7 @@ builder.Services
     .AddTimeProvider()
     .AddHealth()
     .AddApiDocumentation()
+    .AddSuppliers()
     .AddReferenceFeature()
     .AddSearchFeature()
     .AddHistoryFeature();
