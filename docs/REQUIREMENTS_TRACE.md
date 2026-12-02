@@ -77,7 +77,7 @@ Every requirement from [`ASSIGNMENT.md`](ASSIGNMENT.md), where it is implemented
 | Requirement | Implemented in | Covered by |
 | --- | --- | --- |
 | Git repository with two projects | `server/PriceHunt.Api`, `client` | Manual review |
-| One command to run each project, no special setup | `dotnet run --project server/PriceHunt.Api` (schema migrated on start); `cd client && npm start` (`prestart` installs dependencies) | `DatabaseStartupTests.Startup_creates_schema_in_fresh_database`; E2E in CI starts both apps from a clean checkout with exactly these commands |
+| One command to run each project, no special setup | `dotnet run --project server/PriceHunt.Api` (schema migrated on start); `cd client && npm start` (`prestart`, like `pretest`, `prelint` and `pree2e`, installs dependencies when `node_modules` is missing) | `DatabaseStartupTests.Startup_creates_schema_in_fresh_database`; E2E in CI starts both apps from a clean checkout with exactly these commands |
 | README: how to run, why and how results are streamed, database and tables, decisions and trade-offs, what I'd do differently, AI usage | `README.md`, `docs/DESIGN.md`, `docs/AI_USAGE.md` | Manual review |
 
 ## Beyond the assignment

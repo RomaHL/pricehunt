@@ -114,7 +114,8 @@ pricehunt/
 ├── server/
 │   ├── PriceHunt.Api/
 │   └── PriceHunt.Api.Tests/
-└── client/                       # Angular workspace; e2e/ holds the Playwright tests
+└── client/                       # Angular workspace; e2e/ holds the Playwright tests,
+                                  # scripts/ the dependency check run before npm scripts
 ```
 
 Two runnable projects, one command each:
