@@ -1,12 +1,14 @@
+using System.Diagnostics.CodeAnalysis;
+
 namespace PriceHunt.Api.Features.Reference;
 
 internal sealed class PortCatalog : IPortCatalog
 {
-    private readonly HashSet<string> _codes;
+    private readonly Dictionary<string, Port> _byCode;
 
     public PortCatalog()
     {
-        _codes = new HashSet<string>(All.Select(port => port.Code), StringComparer.OrdinalIgnoreCase);
+        _byCode = All.ToDictionary(port => port.Code, StringComparer.OrdinalIgnoreCase);
     }
 
     public IReadOnlyList<Port> All { get; } =
@@ -28,5 +30,7 @@ internal sealed class PortCatalog : IPortCatalog
         new("HKHKG", "Hong Kong", "Hong Kong"),
     ];
 
-    public bool Contains(string code) => _codes.Contains(code);
+    public bool Contains(string code) => _byCode.ContainsKey(code);
+
+    public bool TryGet(string code, [NotNullWhen(true)] out Port? port) => _byCode.TryGetValue(code, out port);
 }

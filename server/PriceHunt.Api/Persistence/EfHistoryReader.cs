@@ -1,0 +1,146 @@
+using System.Linq.Expressions;
+using Microsoft.EntityFrameworkCore;
+using PriceHunt.Api.Features.History;
+
+namespace PriceHunt.Api.Persistence;
+
+internal sealed class EfHistoryReader(IDbContextFactory<PriceHuntDbContext> contextFactory) : IHistoryReader
+{
+    public async Task<HistoryRecords> GetPageAsync(HistoryQuery query, CancellationToken cancellationToken)
+    {
+        await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
+
+        var rows = Filter(Rows(context), query);
+        var totalCount = await rows.CountAsync(cancellationToken);
+        var page = await Sort(rows, query.SortBy, query.SortDirection)
+            .Skip((query.Page - 1) * query.PageSize)
+            .Take(query.PageSize)
+            .ToListAsync(cancellationToken);
+
+        return new HistoryRecords([.. page.Select(ToRecord)], totalCount);
+    }
+
+    private static IQueryable<HistoryRow> Rows(PriceHuntDbContext context) =>
+        from response in context.SupplierResponses.AsNoTracking()
+        join search in context.Searches.AsNoTracking() on response.SearchId equals search.Id
+        select new HistoryRow
+        {
+            Id = response.Id,
+            SearchId = response.SearchId,
+            ReceivedAtUtc = response.ReceivedAtUtc,
+            FromLocation = search.FromLocation,
+            ToLocation = search.ToLocation,
+            SupplierId = response.SupplierId,
+            SupplierName = response.SupplierName,
+            Status = response.Status,
+            PriceCents = response.PriceCents,
+            Currency = response.Currency,
+            ResponseTimeMs = response.ResponseTimeMs,
+        };
+
+    private static IQueryable<HistoryRow> Filter(IQueryable<HistoryRow> rows, HistoryQuery query)
+    {
+        if (query.StartUtc is { } start)
+        {
+            rows = rows.Where(row => row.ReceivedAtUtc >= start);
+        }
+
+        if (query.EndUtc is { } end)
+        {
+            rows = rows.Where(row => row.ReceivedAtUtc < end);
+        }
+
+        if (query.SupplierIds.Count > 0)
+        {
+            rows = rows.Where(row => query.SupplierIds.Contains(row.SupplierId));
+        }
+
+        if (query.FromLocation is { } from)
+        {
+            rows = rows.Where(row => row.FromLocation == from);
+        }
+
+        if (query.ToLocation is { } to)
+        {
+            rows = rows.Where(row => row.ToLocation == to);
+        }
+
+        if (query.Statuses.Count > 0)
+        {
+            rows = rows.Where(row => query.Statuses.Contains(row.Status));
+        }
+
+        return rows;
+    }
+
+    private static IOrderedQueryable<HistoryRow> Sort(
+        IQueryable<HistoryRow> rows,
+        HistorySortColumn column,
+        SortDirection direction)
+    {
+        var sorted = column switch
+        {
+            HistorySortColumn.Date => rows.OrderBy(row => row.ReceivedAtUtc, direction),
+            HistorySortColumn.Route => rows.OrderBy(row => row.FromLocation, direction).ThenBy(row => row.ToLocation, direction),
+            HistorySortColumn.Supplier => rows.OrderBy(row => row.SupplierName, direction),
+            HistorySortColumn.Price => rows.OrderBy(row => row.PriceCents == null).ThenBy(row => row.PriceCents, direction),
+            HistorySortColumn.ResponseTime => rows.OrderBy(row => row.ResponseTimeMs == null).ThenBy(row => row.ResponseTimeMs, direction),
+            _ => throw new ArgumentOutOfRangeException(nameof(column), column, null),
+        };
+
+        return sorted.ThenBy(row => row.Id, direction);
+    }
+
+    private static HistoryRecord ToRecord(HistoryRow row) => new(
+        row.Id,
+        row.SearchId,
+        new DateTimeOffset(row.ReceivedAtUtc),
+        row.FromLocation,
+        row.ToLocation,
+        row.SupplierId,
+        row.SupplierName,
+        row.Status,
+        row.PriceCents is { } cents ? Money.FromCents(cents) : null,
+        row.Currency,
+        row.ResponseTimeMs);
+
+    private sealed class HistoryRow
+    {
+        public long Id { get; init; }
+
+        public Guid SearchId { get; init; }
+
+        public DateTime ReceivedAtUtc { get; init; }
+
+        public required string FromLocation { get; init; }
+
+        public required string ToLocation { get; init; }
+
+        public required string SupplierId { get; init; }
+
+        public required string SupplierName { get; init; }
+
+        public SupplierResponseStatus Status { get; init; }
+
+        public long? PriceCents { get; init; }
+
+        public string? Currency { get; init; }
+
+        public int? ResponseTimeMs { get; init; }
+    }
+}
+
+file static class SortDirectionQueryableExtensions
+{
+    public static IOrderedQueryable<T> OrderBy<T, TKey>(
+        this IQueryable<T> source,
+        Expression<Func<T, TKey>> key,
+        SortDirection direction) =>
+        direction == SortDirection.Ascending ? source.OrderBy(key) : source.OrderByDescending(key);
+
+    public static IOrderedQueryable<T> ThenBy<T, TKey>(
+        this IOrderedQueryable<T> source,
+        Expression<Func<T, TKey>> key,
+        SortDirection direction) =>
+        direction == SortDirection.Ascending ? source.ThenBy(key) : source.ThenByDescending(key);
+}
