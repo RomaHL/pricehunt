@@ -1,0 +1,17 @@
+<ul class="strip" aria-label="Suppliers">
+  @for (supplier of suppliers(); track supplier.id) {
+    <li
+      class="supplier"
+      [class]="'supplier--' + supplier.state"
+      [matTooltip]="supplier.reason ?? ''"
+      [matTooltipDisabled]="!supplier.reason"
+      [attr.tabindex]="supplier.reason ? 0 : null"
+    >
+      <mat-icon class="icon" aria-hidden="true">{{ states[supplier.state].icon }}</mat-icon>
+      <span class="name">{{ supplier.name }}</span>
+      <span class="visually-hidden">
+        {{ states[supplier.state].label }}{{ supplier.reason ? ': ' + supplier.reason : '' }}
+      </span>
+    </li>
+  }
+</ul>

@@ -1,0 +1,31 @@
+@use '@angular/material' as mat;
+
+:host {
+  display: inline-block;
+}
+
+@mixin tone($color) {
+  @include mat.chips-overrides(
+    (
+      outline-color: $color,
+      label-text-color: $color,
+      with-icon-icon-color: $color,
+    )
+  );
+}
+
+.chip--success {
+  @include tone(var(--mat-sys-primary));
+}
+
+.chip--warning {
+  @include tone(var(--mat-sys-tertiary));
+}
+
+.chip--error {
+  @include tone(var(--mat-sys-error));
+}
+
+.chip--neutral {
+  @include tone(var(--mat-sys-on-surface-variant));
+}

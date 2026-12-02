@@ -1,0 +1,36 @@
+@use 'tokens';
+@use 'mixins';
+
+.progress {
+  display: flex;
+  flex-direction: column;
+  gap: tokens.$space-2;
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: tokens.$space-2 tokens.$space-3;
+}
+
+.summary {
+  flex: 1 1 auto;
+  margin: 0;
+  font: var(--mat-sys-title-small);
+}
+
+.failed {
+  color: var(--mat-sys-error);
+}
+
+.cancel {
+  @include mixins.touch-target;
+  margin-inline-start: auto;
+}
+
+.error {
+  margin: 0;
+  color: var(--mat-sys-error);
+  font: var(--mat-sys-body-medium);
+}

@@ -1,0 +1,48 @@
+@use 'tokens';
+@use 'mixins';
+
+.strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: tokens.$space-1 tokens.$space-2;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.supplier {
+  @include mixins.touch-target;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: tokens.$space-1;
+  padding: tokens.$space-1 tokens.$space-3;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: tokens.$radius-lg;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-label-medium);
+
+  &:focus-visible {
+    outline: 2px solid var(--mat-sys-primary);
+    outline-offset: 2px;
+  }
+}
+
+.icon {
+  width: tokens.$icon-size-sm;
+  height: tokens.$icon-size-sm;
+  font-size: tokens.$icon-size-sm;
+}
+
+.supplier--succeeded .icon {
+  color: var(--mat-sys-primary);
+}
+
+.supplier--failed {
+  border-color: var(--mat-sys-error);
+  color: var(--mat-sys-error);
+}
+
+.supplier--noResponse {
+  border-style: dashed;
+}
