@@ -114,7 +114,7 @@ pricehunt/
 ├── server/
 │   ├── PriceHunt.Api/
 │   └── PriceHunt.Api.Tests/
-└── client/                       # Angular workspace
+└── client/                       # Angular workspace; e2e/ holds the Playwright tests
 ```
 
 Two runnable projects, one command each:
@@ -621,7 +621,7 @@ The progress area (`SearchProgress`) shows "5 of 7 suppliers responded", the fai
 | Unit | `SseParser` (split frames, multiple frames, comments), `sortedInsert`, `history-query-params` (both ways, defaults, invalid values, local-midnight instants), history API params, local dates, `FlipListDirective` (moved rows slide from their old offset, new rows fade in, nothing moves with reduced motion) |
 | Store | Search: stale `searchId` events ignored, counters, final status, reset on new search. History (`RouterTestingHarness`): requests on URL, filter, sort and page changes, stale responses dropped, past-the-end page, errors, no requests after leaving |
 | Component | Results render in order and reuse their rows, final chip and announcement, Cancel, supplier strip text; history table sort and page events, keyboard selection and status chips; history card list sort, paging and selection; history filters debounce and URL following; search details dialog states |
-| E2E (Playwright) | Live search shows sorted results and a final state; a second search replaces the first |
+| E2E (Playwright, `client/e2e`) | Live search shows sorted results and a final state; a second search with two suppliers replaces the first. `npm run e2e` starts the API and the client if they are not running (`webServer` with `reuseExistingServer`); CI runs it in its own job |
 
 ---
 

@@ -11,7 +11,8 @@
     "test:watch": "ng test",
     "lint": "ng lint",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "e2e": "playwright test"
   },
   "private": true,
   "packageManager": "npm@11.17.0",
@@ -32,6 +33,7 @@
     "@angular/cli": "^22.3.0",
     "@angular/compiler-cli": "^22.3.0",
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.65.2",
     "angular-eslint": "22.8.0",
     "eslint": "^10.14.0",
     "eslint-config-prettier": "^10.1.9",

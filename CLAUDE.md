@@ -15,7 +15,7 @@ dotnet test                                     # all server tests
 cd client && npm start                          # client on http://localhost:4200
 cd client && npm test                           # client unit tests
 cd client && npm run lint
-cd client && npm run e2e                        # Playwright, needs both apps running
+cd client && npm run e2e                        # Playwright, starts both apps if not running
 ```
 
 ## Working agreement
