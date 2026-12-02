@@ -1,0 +1,66 @@
+<h2 mat-dialog-title>Search details</h2>
+
+<mat-dialog-content>
+  @let current = state();
+  @if (current.kind === 'loading') {
+    <div class="loading">
+      <mat-spinner diameter="40" aria-label="Loading search details" />
+    </div>
+  } @else if (current.kind === 'error') {
+    <p class="error" role="alert">{{ current.message }}</p>
+  } @else {
+    @let details = current.details;
+    @let status = searchStatus[details.status];
+    <dl class="summary">
+      <div class="summary-item">
+        <dt>Route</dt>
+        <dd>
+          {{ details.from.name }} ({{ details.from.code }})<span aria-hidden="true"> → </span
+          ><span class="visually-hidden"> to </span>{{ details.to.name }} ({{ details.to.code }})
+        </dd>
+      </div>
+      <div class="summary-item">
+        <dt>Shipping dates</dt>
+        <dd>
+          {{ parseDay(details.fromDate) | date: 'mediumDate' }} –
+          {{ parseDay(details.toDate) | date: 'mediumDate' }}
+        </dd>
+      </div>
+      <div class="summary-item">
+        <dt>Searched at</dt>
+        <dd>{{ details.createdAt | date: 'medium' }}</dd>
+      </div>
+      <div class="summary-item">
+        <dt>Status</dt>
+        <dd>
+          <ph-status-chip [label]="status.label" [icon]="status.icon" [tone]="status.tone" />
+        </dd>
+      </div>
+    </dl>
+
+    <h3 class="responses-title">Supplier responses</h3>
+    <ol class="responses">
+      @for (response of details.responses; track response.id) {
+        <li class="response">
+          <span class="supplier">{{ response.supplierName }}</span>
+          <span class="price"><ph-history-price [item]="response" /></span>
+          <span class="meta">
+            @if (response.responseTimeMs !== null) {
+              <span class="visually-hidden">Response time </span>
+              {{ response.responseTimeMs | seconds | number: '1.1-1' }} s
+            }
+            @if (response.errorMessage) {
+              <span class="reason">{{ response.errorMessage }}</span>
+            }
+          </span>
+        </li>
+      } @empty {
+        <li class="response">No supplier responses were recorded.</li>
+      }
+    </ol>
+  }
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  <button mat-button mat-dialog-close class="button">Close</button>
+</mat-dialog-actions>
