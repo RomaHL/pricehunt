@@ -1,3 +1,5 @@
+using Microsoft.Extensions.DependencyInjection.Extensions;
+
 namespace PriceHunt.Api.Features.Search;
 
 internal static class SearchFeature
@@ -10,6 +12,8 @@ internal static class SearchFeature
             .ValidateOnStart();
 
         services.AddSingleton<SearchRequestValidator>();
+        services.AddSingleton<ISearchSessionFactory, SearchSessionFactory>();
+        services.TryAddSingleton<ISearchRecorder, NoOpSearchRecorder>();
         return services;
     }
 

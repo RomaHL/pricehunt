@@ -89,7 +89,7 @@ flowchart LR
 Key ideas:
 
 - **Fan-out / fan-in through a channel.** Every supplier call runs in its own task and writes exactly one outcome into a `Channel`. A single reader turns outcomes into events. This gives arrival-order streaming, natural isolation and a single place that touches the database.
-- **One cancellation token tree.** `RequestAborted` and a 6 s deadline are linked into one token that is passed to every supplier. Whichever fires first is recorded as the end reason.
+- **One cancellation token tree.** `RequestAborted` and a 6 s deadline both feed one session token that is passed to every supplier. Whichever fires first is recorded as the end reason before the session token is cancelled.
 - **SSE over POST.** The client opens one HTTP request per search and reads `text/event-stream` with `fetch`. Aborting the request is the cancellation signal.
 
 ---
@@ -234,18 +234,19 @@ sequenceDiagram
         S-->>C: search-ended (TimedOut)
     else client aborted
         S->>P: cancel
+        S-->>C: search-ended (Cancelled, usually nobody reads it)
     end
     S->>R: RecordNoResponses + CompleteAsync(status)
 ```
 
 **Mechanics**
 
-1. `deadlineCts = new CancellationTokenSource(options.Timeout, timeProvider)` and `linkedCts = CreateLinkedTokenSource(requestAborted, deadlineCts.Token)`.
-2. `SearchEndReason` registers callbacks on both source tokens. The first one to fire wins via `Interlocked.CompareExchange`, so the status is deterministic even when both fire at almost the same moment.
-3. For every selected supplier a task runs `GetQuoteAsync(linkedCts.Token)` inside its own `try/catch` and writes exactly one `SupplierOutcome` (`Succeeded` or `Failed`) to an unbounded channel (`SingleReader = true`). Cancellation of the supplier is not an outcome; it simply ends the task. A failure never escapes the task, which is what isolates suppliers from each other.
-4. When all supplier tasks finish, the writer is completed. The session loop reads outcomes until the channel completes (Completed) or the linked token fires (TimedOut or Cancelled).
+1. `SearchEndReason` owns the token tree. It creates `deadlineCts = new CancellationTokenSource(options.Timeout, timeProvider)` and a session token source, and registers a callback on `requestAborted` (Cancelled) and on the deadline (TimedOut).
+2. Each callback first tries to store its status with `Interlocked.CompareExchange` and, only if it wins, cancels the session token. The first one to fire wins, so the status is deterministic even when both fire at almost the same moment, and any code woken by the session token always sees a decided status. A plain `CreateLinkedTokenSource` plus separate callbacks would not guarantee this, because the order in which callbacks on the same token run is not documented. `Completed` goes through the same compare-exchange but does not cancel anything.
+3. For every selected supplier a task runs `GetQuoteAsync(sessionToken)` inside its own `try/catch` and writes exactly one `SupplierOutcome` (`Succeeded` or `Failed`) to an unbounded channel (`SingleReader = true`). Cancellation of the supplier is not an outcome; it simply ends the task. An `OperationCanceledException` that the supplier throws on its own while the session token is not cancelled counts as `Failed`. A failure never escapes the task, which is what isolates suppliers from each other.
+4. When all supplier tasks finish, the writer is completed. The session loop reads outcomes until the channel completes (Completed) or the session token fires (TimedOut or Cancelled). An outcome read after the status is decided is dropped.
 5. For each outcome the session first publishes the event, then persists it. Streaming latency is never blocked by the database. A persistence error is logged and does not break the stream.
-6. In `finally` the session cancels the linked token, awaits all supplier tasks (exceptions observed), records a `NoResponse` row for every supplier without an outcome and completes the search with the final status. Persistence in `finally` uses its own token with a short timeout, never `RequestAborted`, otherwise a cancelled search could not be saved as `Cancelled`.
+6. In `finally` the session cancels the session token, publishes `search-ended` (always, even when the client is gone; nobody reads it then) and completes the output channel, awaits all supplier tasks and completes the search with the final status and the list of suppliers without an outcome (`NoResponse`). Every recorder call uses its own token with `Search:PersistenceTimeout`, never `RequestAborted`, otherwise a cancelled search could not be saved as `Cancelled`.
 
 **Why the session produces into an output channel instead of being an `async` iterator itself.** C# does not allow `yield return` inside a `try` block that has a `catch`, and the session needs `catch (OperationCanceledException)` around its read loop. The session therefore runs as a task that writes `SearchEvent`s into an output channel; the endpoint returns `outputChannel.Reader.ReadAllAsync()` wrapped in an iterator whose `finally` awaits the session task. This also means the session finishes its bookkeeping even when nobody reads anymore.
 
@@ -430,7 +431,7 @@ Rules:
 
 ### 5.9 Cross-cutting concerns
 
-- **Configuration:** `SearchOptions` (`Timeout`, default 6 s) and `SuppliersOptions`, both validated on start.
+- **Configuration:** `SearchOptions` (`Timeout`, default 6 s; `PersistenceTimeout`, default 5 s) and `SuppliersOptions`, both validated on start.
 - **Errors:** global exception handler returning `ProblemDetails`; validation errors as `ValidationProblem`.
 - **Logging:** structured logs with a `searchId` scope: search started, every outcome with duration, final status.
 - **API docs:** built-in OpenAPI document plus Scalar UI at `/scalar` in Development. The SSE contract is documented in this file because OpenAPI does not describe event streams well.
@@ -580,8 +581,8 @@ The progress area shows "5 of 7 suppliers responded", a progress bar, the failed
 | --- | --- | --- | --- |
 | 1 | SSE over POST read with `fetch` | SignalR, WebSockets, long polling, `EventSource` | Matches one-way streaming, cancellation equals aborting the request, zero extra infrastructure |
 | 2 | `Channel` fan-in with a single reader | `Task.WhenAny` loop, `Parallel.ForEachAsync` | Arrival order, isolation, one database writer, clean completion |
-| 3 | Linked token: `RequestAborted` + deadline | Separate timers per supplier | One cancellation tree reaches every supplier call |
-| 4 | First-wins end reason tracker | Checking tokens after the fact | Deterministic status when timeout and disconnect race |
+| 3 | One session token fed by `RequestAborted` + deadline | Separate timers per supplier | One cancellation tree reaches every supplier call |
+| 4 | First-wins end reason tracker that cancels the session token only after deciding | Checking tokens after the fact; `CreateLinkedTokenSource` beside separate callbacks | Deterministic status when timeout and disconnect race; the loop never sees an undecided status |
 | 5 | Publish then persist | Persist then publish | Streaming latency is the user-facing priority; persistence errors are logged |
 | 6 | Money in cents, UTC `DateTime` | `decimal`, `DateTimeOffset` | SQLite provider cannot order those types |
 | 7 | Vertical slices in one API project | Clean Architecture with 4 projects | Same boundaries, less ceremony for this size |
