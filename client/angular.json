@@ -67,6 +67,11 @@
             },
             "development": {
               "buildTarget": "client:build:development"
+            },
+            "e2e": {
+              "buildTarget": "client:build:development",
+              "port": 4300,
+              "proxyConfig": "proxy.e2e.conf.json"
             }
           },
           "defaultConfiguration": "development",
