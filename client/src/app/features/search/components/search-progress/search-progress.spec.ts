@@ -68,7 +68,7 @@ describe('SearchProgress', () => {
     expect(chipText()).toContain('Failed');
   });
 
-  it('enables Cancel only while running and emits when clicked', async () => {
+  it('shows Cancel only while running and emits when clicked', async () => {
     let cancelled = 0;
     fixture.componentInstance.cancelRequested.subscribe(() => cancelled++);
     const cancel = await loader.getHarness(MatButtonHarness.with({ text: 'Cancel' }));
@@ -77,6 +77,6 @@ describe('SearchProgress', () => {
     expect(cancelled).toBe(1);
 
     await setInputs({ status: 'completed' });
-    expect(await cancel.isDisabled()).toBe(true);
+    expect(await loader.getAllHarnesses(MatButtonHarness.with({ text: 'Cancel' }))).toEqual([]);
   });
 });
