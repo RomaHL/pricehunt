@@ -76,6 +76,14 @@ public sealed class HistoryEndpointTests(HistoryApiFixture fixture) : IClassFixt
         Assert.Equal(expectedIds, await GetIdsAsync(filter));
     }
 
+    [Fact]
+    public async Task Supplier_filter_ignores_case()
+    {
+        var ids = await GetIdsAsync("supplierIds=ALPHA");
+
+        Assert.Equal([3, 4, 1], ids);
+    }
+
     [Theory]
     [InlineData("fromLocation=NLRTM", new long[] { 2, 3, 5, 4, 7, 1, 9, 10 })]
     [InlineData("toLocation=CNSHA", new long[] { 2, 3, 5, 6, 8, 1, 9, 10 })]

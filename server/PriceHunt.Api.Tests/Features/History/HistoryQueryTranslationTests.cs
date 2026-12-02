@@ -33,7 +33,7 @@ public sealed class HistoryQueryTranslationTests(HistoryApiFixture fixture) : IC
             Assert.Contains("INNER JOIN \"Searches\"", sql, StringComparison.Ordinal);
             Assert.Contains("\"s\".\"ReceivedAtUtc\" >= @", sql, StringComparison.Ordinal);
             Assert.Contains("\"s\".\"ReceivedAtUtc\" < @", sql, StringComparison.Ordinal);
-            Assert.Contains("\"s\".\"SupplierId\" IN (", sql, StringComparison.Ordinal);
+            Assert.Contains("\"s\".\"SupplierId\" COLLATE \"NOCASE\" IN (", sql, StringComparison.Ordinal);
             Assert.Contains("\"s0\".\"FromLocation\" = @", sql, StringComparison.Ordinal);
             Assert.Contains("\"s0\".\"ToLocation\" = @", sql, StringComparison.Ordinal);
             Assert.Contains("\"s\".\"Status\" IN (", sql, StringComparison.Ordinal);

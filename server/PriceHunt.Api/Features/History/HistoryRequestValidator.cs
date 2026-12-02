@@ -66,7 +66,7 @@ internal static class HistoryRequestValidator
         query = new HistoryQuery(
             startUtc,
             endUtc,
-            NonBlank(request.SupplierIds).Distinct(StringComparer.Ordinal).ToList(),
+            NonBlank(request.SupplierIds).Distinct(StringComparer.OrdinalIgnoreCase).ToList(),
             NormalizeLocation(request.FromLocation),
             NormalizeLocation(request.ToLocation),
             statuses,

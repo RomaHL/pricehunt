@@ -432,7 +432,7 @@ Rules:
 - Sorting is whitelisted and always has `Id` as a stable secondary key in the same direction as the primary key, so paging never repeats or skips rows.
 - `route` sorts by from code, then to code. `supplier` sorts by the supplier name snapshot. `price` and `responseTime` put rows without a value (`Failed`, `NoResponse`) last in both directions.
 - Validation returns `400 application/problem+json` (`ValidationProblem`) keyed by parameter: a date without an offset (the server never guesses a time zone), `startDate >= endDate`, an unknown `sortBy`, `sortDirection` or status, `page < 1`, `pageSize` outside 1-100. Names are matched case-insensitively; location codes are upper-cased.
-- `supplierIds` and locations are not checked against the configuration: history may contain suppliers that were removed since. An unknown value simply matches nothing.
+- `supplierIds` and locations are not checked against the configuration: history may contain suppliers that were removed since. An unknown value simply matches nothing. Supplier ids are matched case-insensitively (`COLLATE NOCASE`), like everywhere else in the API.
 - Only `Persistence` knows EF Core: the feature defines `IHistoryReader`, `Persistence/EfHistoryReader` implements it. A page is two SQL statements, `COUNT(*)` and the page with `ORDER BY ... LIMIT ... OFFSET`; the final projection selects plain columns, and cents and UTC conversion happen on the materialized rows. A test captures the SQL with a command interceptor to make sure no client-side evaluation happens.
 
 `GET /api/searches/{id}` returns one search with all its supplier rows in arrival order (`receivedAt`, then `id`), or `404 application/problem+json`. It backs the "search details" view in the history screen.

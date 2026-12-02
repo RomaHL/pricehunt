@@ -106,7 +106,7 @@ public sealed class HistoryRequestValidatorTests
     [Fact]
     public void Blank_filters_are_ignored_and_locations_normalized()
     {
-        var request = Empty with { SupplierIds = ["alpha", " ", "alpha", "beta"], FromLocation = " nlrtm ", ToLocation = "" };
+        var request = Empty with { SupplierIds = ["alpha", " ", "ALPHA", "beta"], FromLocation = " nlrtm ", ToLocation = "" };
 
         Assert.True(HistoryRequestValidator.TryValidate(request, out var query, out _));
         Assert.Equal(["alpha", "beta"], query.SupplierIds);

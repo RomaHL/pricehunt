@@ -7,6 +7,8 @@ namespace PriceHunt.Api.Persistence;
 
 internal sealed class EfHistoryReader(IDbContextFactory<PriceHuntDbContext> contextFactory) : IHistoryReader
 {
+    private const string CaseInsensitiveCollation = "NOCASE";
+
     public async Task<HistoryRecords> GetPageAsync(HistoryQuery query, CancellationToken cancellationToken)
     {
         await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
@@ -97,7 +99,7 @@ internal sealed class EfHistoryReader(IDbContextFactory<PriceHuntDbContext> cont
 
         if (query.SupplierIds.Count > 0)
         {
-            rows = rows.Where(row => query.SupplierIds.Contains(row.SupplierId));
+            rows = rows.Where(row => query.SupplierIds.Contains(EF.Functions.Collate(row.SupplierId, CaseInsensitiveCollation)));
         }
 
         if (query.FromLocation is { } from)
