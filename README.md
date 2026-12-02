@@ -6,8 +6,6 @@ PriceHunt searches for shipping prices between two ports for a date range. The s
 
 The repository has two projects: `server/` (ASP.NET Core API, .NET 11, EF Core with SQLite) and `client/` (Angular 22 with Angular Material).
 
-![PriceHunt demo](docs/media/pricehunt-demo.gif)
-
 ## Prerequisites
 
 - [.NET SDK 11](https://dotnet.microsoft.com/download) (pinned in `global.json`, newer feature bands are accepted)
