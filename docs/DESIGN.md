@@ -505,10 +505,12 @@ client/src/
 │   ├── app.config.ts
 │   ├── app.routes.ts                    # lazy routes: /search (default), /history
 │   ├── core/
-│   │   ├── api/                         # typed API clients and DTOs, one file per resource
+│   │   ├── api/                         # typed API clients and DTOs, one file per resource;
+│   │   │                                # or-empty-list.ts for reference data
 │   │   ├── sse/                         # sse-parser.ts (pure), sse-client.ts (fetch + abort)
 │   │   ├── motion/                      # motion constants, PREFERS_REDUCED_MOTION token
-│   │   └── layout/                      # shell with toolbar and navigation
+│   │   ├── time/                        # local-date.ts (calendar days), CLOCK token
+│   │   └── layout/                      # shell with toolbar and navigation, breakpoints.ts
 │   ├── features/
 │   │   ├── search/
 │   │   │   ├── search.routes.ts         # lazy child route that provides SearchStore
@@ -519,11 +521,13 @@ client/src/
 │   │   │   └── lib/                     # sorted-insert.ts, search-result.ts, search-status.ts,
 │   │   │                                # flip-list.directive.ts
 │   │   └── history/
-│   │       ├── history.page.ts
+│   │       ├── history.routes.ts        # lazy child route that provides HistoryStore
+│   │       ├── history.page.ts          # container
 │   │       ├── history.store.ts
-│   │       ├── history-query-params.ts  # URL <-> filter state mapping (pure, tested)
-│   │       └── components/              # history-filters, history-table, history-card-list,
-│   │                                    # search-details-dialog
+│   │       ├── history-query-params.ts  # URL <-> query state mapping (pure, tested)
+│   │       ├── components/              # history-filters, history-table, history-card-list,
+│   │       │                            # history-price, search-details-dialog
+│   │       └── lib/                     # history-status.ts, history-view.ts, seconds.pipe.ts
 │   └── shared/                          # status-chip, duration pipe, route label, small UI pieces
 └── styles/
     ├── _tokens.scss                     # spacing, radii, z-index, motion durations
@@ -585,19 +589,22 @@ The progress area (`SearchProgress`) shows "5 of 7 suppliers responded", the fai
 
 ### 6.7 History screen
 
-- The URL is the source of truth: filters, sort and page live in query params, so the view survives reload and can be shared. `history-query-params.ts` maps URL to state and back.
-- One stream combines filters, sort and page; `switchMap` drops stale responses.
-- Desktop: `mat-table` with `matSort` on every column (Date, Route, Supplier, Price, Response Time, Status) and `mat-paginator`, all server side.
-- Rows with `Failed` or `NoResponse` show a status chip instead of a price.
-- Clicking a row opens search details (`GET /api/searches/{id}`).
-- Dates are shown in local time.
+- **The URL is the source of truth.** Filters, sort and page live in query params, so the view survives reload, can be shared, and browser Back restores the previous view. `history-query-params.ts` maps URL to state and back:
+  - Param names follow the API (`startDate`, `endDate`, `supplierIds`, `fromLocation`, `toLocation`, `statuses`, `sortBy`, `sortDirection`, `page`, `pageSize`), but `startDate` and `endDate` are local calendar days (`yyyy-MM-dd`); `toHistoryRequest` turns them into instants (5.7).
+  - There is always a date range. Without dates in the URL it is the last 7 days including today, taken from the `CLOCK` token. Defaults are not written to the URL, so a bare `/history` keeps meaning "the last 7 days".
+  - Reading is tolerant: an invalid or reversed range, an unknown sort or status, `page < 1` or a page size outside 10/20/50/100 fall back to the default, so a hand-edited URL never produces a 400.
+- **One stream.** `HistoryStore` (provided by `history.routes.ts`) pipes the query params through `fromQueryParams`, `distinctUntilChanged` and `switchMap` into `GET /api/history`, so stale responses are dropped. The route-level injector outlives the page and cannot see its `ActivatedRoute`, so the page calls `store.connect(route, destroyRef)` and the stream ends with the page; leaving History fires no request. Commands (`applyFilters`, `resetFilters`, `sort`, `changePage`) only navigate; the URL change triggers the request. A filter or sort change goes back to page 1; a page past the end is replaced by the last page.
+- **Filters** apply as soon as they are complete (the date range once both ends are set), after a short pause so typed dates do not navigate on every keystroke. The form follows the URL without emitting. Fields: date range, suppliers (multi-select, empty means all), from and to port ("Any port"), statuses; Reset filters goes back to the defaults and keeps the sort.
+- **Table** (from 600px): `mat-table` with `matSort` on every column (Date, Route, Supplier, Price, Response time) and `mat-paginator`, all server side. There is no separate Status column: the API cannot sort by status, and rows with `Failed` or `NoResponse` show a status chip in the Price column instead of a price.
+- Clicking a row (or Enter on a focused row) opens the search details dialog, which loads `GET /api/searches/{id}` itself and shows the route, shipping dates, search time and status, and every supplier response with its price or status chip, response time and error message; a 404 says the search no longer exists.
+- Dates and times are shown in local time; the count of matching responses is announced through an `aria-live` region.
 
 ### 6.8 Responsive design
 
 - Mobile first. Breakpoints: `< 600px` phone, `600-959px` tablet, `>= 960px` desktop, defined once in `_breakpoints.scss`.
 - Usable at 360 px: no horizontal page scroll, touch targets at least 44 px.
 - Search: form in one column on phones with a full-width Search button; from 600px two columns (from | to, then the date range and the supplier list across both columns, suppliers in two columns) with the buttons right-aligned. Results are one `ResultCard` component: a card on phones (rank, supplier and response time, price on the right), a single row from 600px. The progress area sticks below the toolbar while scrolling (`sticky-below-toolbar` mixin); the toolbar heights are tokens applied to `mat-toolbar` with `mat.toolbar-overrides`, so the sticky offset and the toolbar cannot drift apart. The supplier strip scrolls with the results to keep the sticky area small.
-- History: filters in a collapsible panel on phones; the table becomes a card list with a sort select. The structural switch uses CDK `BreakpointObserver`; spacing and layout use SCSS mixins.
+- History: filters in a collapsible `mat-expansion-panel` on phones (collapsed, showing the date range), in a grid of one, two and three columns otherwise. Below 600px the table becomes a card list (one button per row) with a sort select and a paginator without the page size; from 600px the table scrolls inside its own container if it does not fit, never the page. The structural switch uses CDK `BreakpointObserver` with `PHONE_MEDIA_QUERY` (`core/layout/breakpoints.ts`, mirrors `$tablet`); spacing and layout use SCSS mixins.
 
 ### 6.9 Accessibility
 
@@ -609,9 +616,9 @@ The progress area (`SearchProgress`) shows "5 of 7 suppliers responded", the fai
 
 | Level | What it covers |
 | --- | --- |
-| Unit | `SseParser` (split frames, multiple frames, comments), `sortedInsert`, `history-query-params` |
-| Store | Stale `searchId` events ignored, counters, final status, reset on new search |
-| Component | Results render in order and reuse their rows, final chip and announcement, Cancel, supplier strip text; history table requests on sort and page |
+| Unit | `SseParser` (split frames, multiple frames, comments), `sortedInsert`, `history-query-params` (both ways, defaults, invalid values, local-midnight instants), history API params, local dates |
+| Store | Search: stale `searchId` events ignored, counters, final status, reset on new search. History (`RouterTestingHarness`): requests on URL, filter, sort and page changes, stale responses dropped, past-the-end page, errors, no requests after leaving |
+| Component | Results render in order and reuse their rows, final chip and announcement, Cancel, supplier strip text; history table sort and page events and status chips; search details dialog states |
 | E2E (Playwright) | Live search shows sorted results and a final state; a second search replaces the first |
 
 ---

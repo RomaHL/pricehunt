@@ -1,4 +1,56 @@
+@use 'tokens';
+
+:host {
+  display: block;
+}
+
 .title {
-  margin: 0;
+  margin: 0 0 tokens.$space-4;
   font: var(--mat-sys-headline-small);
+}
+
+.filters {
+  display: block;
+  margin-block-end: tokens.$space-4;
+}
+
+.results {
+  display: flex;
+  flex-direction: column;
+  gap: tokens.$space-2;
+}
+
+.results-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: tokens.$space-2;
+}
+
+.results-title {
+  margin: 0;
+  font: var(--mat-sys-title-medium);
+}
+
+.count {
+  margin: 0;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.progress {
+  visibility: hidden;
+}
+
+.progress--active {
+  visibility: visible;
+}
+
+.message {
+  margin: 0;
+  padding-block: tokens.$space-4;
+}
+
+.message--error {
+  color: var(--mat-sys-error);
 }

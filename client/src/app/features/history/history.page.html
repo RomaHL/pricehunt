@@ -1,0 +1,75 @@
+<h1 class="title">History</h1>
+
+@let query = store.query();
+
+<ng-template #filters>
+  <ph-history-filters
+    [filters]="query.filters"
+    [suppliers]="suppliers()"
+    [ports]="locations()"
+    (filtersChange)="store.applyFilters($event)"
+    (resetRequested)="store.resetFilters()"
+  />
+</ng-template>
+
+@if (phone()) {
+  <mat-expansion-panel class="filters">
+    <mat-expansion-panel-header>
+      <mat-panel-title>Filters</mat-panel-title>
+      <mat-panel-description>
+        {{ parseDay(query.filters.startDay) | date: 'd MMM' }} –
+        {{ parseDay(query.filters.endDay) | date: 'd MMM' }}
+      </mat-panel-description>
+    </mat-expansion-panel-header>
+    <ng-container [ngTemplateOutlet]="filters" />
+  </mat-expansion-panel>
+} @else {
+  <div class="filters">
+    <ng-container [ngTemplateOutlet]="filters" />
+  </div>
+}
+
+<section class="results" aria-labelledby="results-title" [attr.aria-busy]="store.loading()">
+  <div class="results-header">
+    <h2 id="results-title" class="results-title">Supplier responses</h2>
+    <p class="count" aria-live="polite">
+      @if (!store.loading()) {
+        {{ store.totalCount() }} {{ store.totalCount() === 1 ? 'response' : 'responses' }}
+      }
+    </p>
+  </div>
+  <mat-progress-bar
+    mode="indeterminate"
+    class="progress"
+    [class.progress--active]="store.loading()"
+    aria-label="Loading history"
+  />
+
+  @if (store.errorMessage(); as message) {
+    <p class="message message--error" role="alert">{{ message }}</p>
+  } @else if (!store.loading() && store.totalCount() === 0) {
+    <p class="message">No history matches these filters.</p>
+  } @else if (phone()) {
+    <ph-history-card-list
+      [items]="store.items()"
+      [totalCount]="store.totalCount()"
+      [sort]="query.sort"
+      [page]="query.page"
+      [pageSize]="query.pageSize"
+      (sortChange)="store.sort($event)"
+      (pageChange)="store.changePage($event.page, $event.pageSize)"
+      (itemSelected)="openDetails($event)"
+    />
+  } @else {
+    <ph-history-table
+      [items]="store.items()"
+      [totalCount]="store.totalCount()"
+      [sort]="query.sort"
+      [page]="query.page"
+      [pageSize]="query.pageSize"
+      (sortChange)="store.sort($event)"
+      (pageChange)="store.changePage($event.page, $event.pageSize)"
+      (itemSelected)="openDetails($event)"
+    />
+  }
+</section>
