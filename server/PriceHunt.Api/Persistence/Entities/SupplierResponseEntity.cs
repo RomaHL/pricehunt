@@ -1,3 +1,5 @@
+using PriceHunt.Api.Features.History;
+
 namespace PriceHunt.Api.Persistence.Entities;
 
 internal sealed class SupplierResponseEntity

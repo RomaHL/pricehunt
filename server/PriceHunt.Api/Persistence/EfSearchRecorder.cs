@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using PriceHunt.Api.Features.History;
 using PriceHunt.Api.Features.Search;
 using PriceHunt.Api.Persistence.Entities;
 
