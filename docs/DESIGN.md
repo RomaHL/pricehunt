@@ -366,9 +366,9 @@ Indexes:
 
 Type decisions:
 
-- **Money as `PriceCents` (long).** The EF Core SQLite provider cannot translate `ORDER BY` or comparisons on `decimal`. Integer cents are exact, sortable and portable to any database. The API exposes `decimal`.
+- **Money as `PriceCents` (long).** The EF Core SQLite provider cannot translate `ORDER BY` or comparisons on `decimal`. Integer cents are exact, sortable and portable to any database. The API exposes `decimal`; `Persistence/Money` converts both ways (rounding away from zero).
 - **Time as UTC `DateTime`.** The provider cannot order `DateTimeOffset`. All timestamps are written in UTC and a value converter marks them `DateTimeKind.Utc` on read.
-- **Enums as strings.** The database stays readable with `sqlite3` and survives enum reordering.
+- **Enums as strings.** The database stays readable with `sqlite3` and survives enum reordering. `Searches.Status` uses the search feature's `SearchStatus`; `SupplierResponses.Status` uses `SupplierResponseStatus` (`Succeeded`, `Failed`, `NoResponse`) in `Persistence`, because the session's `SupplierOutcomeStatus` has no `NoResponse`. Both are configured once in `ConfigureConventions`, as is the UTC converter.
 - **`SupplierName` is a snapshot.** Suppliers come from configuration and may be renamed; history must show what the user saw.
 - **`NoResponse` rows** use the search end time as `ReceivedAtUtc` and have no price or response time. History stays complete: every selected supplier has exactly one row per search.
 
