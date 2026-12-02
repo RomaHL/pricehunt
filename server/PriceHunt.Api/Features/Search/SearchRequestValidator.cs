@@ -95,7 +95,11 @@ internal sealed class SearchRequestValidator(IPortCatalog ports, ISupplierRegist
 
         foreach (var id in ids)
         {
-            if (!seen.Add(id))
+            if (string.IsNullOrWhiteSpace(id))
+            {
+                messages.Add("Supplier id must not be empty.");
+            }
+            else if (!seen.Add(id))
             {
                 messages.Add($"Supplier '{id}' is selected more than once.");
             }

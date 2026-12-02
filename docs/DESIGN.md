@@ -284,7 +284,7 @@ Request:
 
 `supplierIds` omitted means all suppliers. An explicitly empty array is a validation error.
 
-Validation (returns `400 application/problem+json` before the stream starts): both locations exist in the catalog and differ, `fromDate <= toDate`, every supplier id is known, no duplicates.
+Validation (returns `400 application/problem+json` before the stream starts): both locations exist in the catalog and differ, `fromDate <= toDate`, every supplier id is non-empty and known, no duplicates. A body that is not valid JSON, or a value of the wrong type, is also a `400` (see 5.9).
 
 Events. Every payload carries `searchId`, so the client can drop anything that does not belong to the current search.
 

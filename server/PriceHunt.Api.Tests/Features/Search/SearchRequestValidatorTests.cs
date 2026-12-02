@@ -76,6 +76,15 @@ public sealed class SearchRequestValidatorTests
         AssertInvalid(Request(["normal", "Normal"]), "supplierIds");
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData(" ")]
+    public void Missing_supplier_id_is_rejected(string? id)
+    {
+        AssertInvalid(Request(["normal", id!]), "supplierIds");
+    }
+
     private void AssertInvalid(SearchRequest request, params string[] fields)
     {
         var valid = _validator.TryValidate(request, out var search, out var errors);
