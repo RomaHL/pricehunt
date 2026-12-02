@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
@@ -30,6 +31,35 @@ public sealed class GlobalExceptionHandlerTests(PriceHuntApiFactory factory)
         Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
         Assert.Equal(StatusCodes.Status500InternalServerError, problem?.Status);
         Assert.DoesNotContain(SecretMessage, body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Malformed_request_body_returns_bad_request_problem_details()
+    {
+        using var client = factory.CreateClient();
+        using var content = new StringContent("{\"fromLocation\":", Encoding.UTF8, "application/json");
+
+        using var response = await client.PostAsync(
+            new Uri("/api/search", UriKind.Relative), content, TestContext.Current.CancellationToken);
+        var problem = await response.Content.ReadFromJsonAsync<ProblemDetails>(TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+        Assert.Equal(StatusCodes.Status400BadRequest, problem?.Status);
+    }
+
+    [Fact]
+    public async Task Unparsable_query_value_returns_bad_request_problem_details()
+    {
+        using var client = factory.CreateClient();
+
+        using var response = await client.GetAsync(
+            new Uri("/api/history?page=abc", UriKind.Relative), TestContext.Current.CancellationToken);
+        var problem = await response.Content.ReadFromJsonAsync<ProblemDetails>(TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+        Assert.Equal(StatusCodes.Status400BadRequest, problem?.Status);
     }
 
     private sealed class ThrowingEndpointStartupFilter : IStartupFilter

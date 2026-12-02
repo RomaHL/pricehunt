@@ -11,9 +11,8 @@ internal sealed partial class GlobalExceptionHandler(
         Exception exception,
         CancellationToken cancellationToken)
     {
-        LogUnhandledException(logger, exception, httpContext.Request.Path);
-
-        httpContext.Response.StatusCode = StatusCodes.Status500InternalServerError;
+        var (status, title) = Describe(exception, httpContext.Request.Path);
+        httpContext.Response.StatusCode = status;
 
         return await problemDetailsService.TryWriteAsync(new ProblemDetailsContext
         {
@@ -21,12 +20,27 @@ internal sealed partial class GlobalExceptionHandler(
             Exception = exception,
             ProblemDetails =
             {
-                Status = StatusCodes.Status500InternalServerError,
-                Title = "An unexpected error occurred.",
+                Status = status,
+                Title = title,
             },
         });
     }
 
+    private (int Status, string Title) Describe(Exception exception, string path)
+    {
+        if (exception is BadHttpRequestException badRequest)
+        {
+            LogBadRequest(logger, badRequest, path);
+            return (badRequest.StatusCode, "The request is invalid.");
+        }
+
+        LogUnhandledException(logger, exception, path);
+        return (StatusCodes.Status500InternalServerError, "An unexpected error occurred.");
+    }
+
     [LoggerMessage(Level = LogLevel.Error, Message = "Unhandled exception for {Path}")]
     private static partial void LogUnhandledException(ILogger logger, Exception exception, string path);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Bad request for {Path}")]
+    private static partial void LogBadRequest(ILogger logger, Exception exception, string path);
 }

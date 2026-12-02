@@ -466,7 +466,7 @@ Rules:
 ### 5.9 Cross-cutting concerns
 
 - **Configuration:** `SearchOptions` (`Timeout`, default 6 s; `PersistenceTimeout`, default 5 s) and `SuppliersOptions`, both validated on start.
-- **Errors:** global exception handler returning `ProblemDetails`; validation errors as `ValidationProblem`.
+- **Errors:** global exception handler returning `ProblemDetails`; validation errors as `ValidationProblem`. A `BadHttpRequestException` (malformed JSON, a query value of the wrong type) becomes its own status code (`400`) with a generic title and is logged at Information; anything else is a `500` without internals, logged at Error.
 - **Timestamps:** every API timestamp is a UTC `DateTimeOffset`, serialized by System.Text.Json as ISO 8601 with an explicit `+00:00` offset (for example `2026-12-02T10:00:01.82+00:00`), not `Z`. Both are valid ISO 8601; the default is kept so no custom converter is needed.
 - **Logging:** structured logs with a `searchId` scope: search started, every outcome with duration, final status.
 - **API docs:** built-in OpenAPI document plus Scalar UI at `/scalar` in Development. The SSE contract is documented in this file because OpenAPI does not describe event streams well.
