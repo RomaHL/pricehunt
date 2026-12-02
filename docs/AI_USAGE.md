@@ -58,3 +58,18 @@ This project was built with Claude Code (Anthropic) as a pair programmer. The ru
 - Asked for an explanation of the DbContext lifetime and why `IDbContextFactory` is used -> explanation added to DESIGN.md 5.6 ("Lifetimes").
 
 **Verified by me:** Ran manual checks of the stage and reviewed all the code; both found no problems, and no changes were requested.
+
+## Stage 4: History API (2026-12-02)
+
+**AI (Claude Code):** Planned and implemented DESIGN.md 5.7: `GET /api/history` (request validator, `IHistoryReader` with `EfHistoryReader` in Persistence, whitelisted sorting, SQL paging) and `GET /api/searches/{id}`. Wrote 60 new server tests, including a command interceptor test that captures the generated SQL, updated DESIGN.md 5.6, 5.7 and 7, and split the work into four commits that each build and pass tests.
+
+**Me:**
+- Set the stage scope and the required tests: all filters, `Id` as the secondary sort key, price nulls last, `pageSize` max 100, the search details endpoint; tests for date boundaries, one/several/all suppliers, locations, statuses, every sort column in both directions and paging totals -> `HistoryEndpointTests` and `SearchDetailsEndpointTests`.
+- Asked to see the generated SQL and a confirmation that nothing is evaluated on the client -> `HistoryQueryTranslationTests` and the captured SQL shown in chat.
+- Chose nulls last for `responseTime` too, not only for price -> sort in `EfHistoryReader`, two sort test cases, DESIGN.md 5.7.
+- Chose to move `SupplierResponseStatus` into `Features/History` instead of a second enum with mapping -> commit `refactor(server): move SupplierResponseStatus to history feature`, DESIGN.md 5.6.
+- Chose `400 ValidationProblem` for invalid input instead of clamping -> `HistoryRequestValidator`, its unit tests and the 400 integration test.
+- Removed the AI usage commit from the proposed commit plan to write this entry myself -> four code commits instead of five.
+- Decided to keep the default `+00:00` timestamp offset instead of `Z` -> DESIGN.md examples in 5.4 and 5.7 and a Timestamps rule in 5.9.
+
+**Verified by me:** Reviewed all new changes before the commits and requested no changes. Ran all tests, read the SQL test output, checked the endpoints in Scalar and checked the client.
