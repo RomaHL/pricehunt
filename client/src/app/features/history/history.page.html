@@ -49,7 +49,7 @@
     <p class="message message--error" role="alert">{{ message }}</p>
   } @else if (!store.loading() && store.totalCount() === 0) {
     <p class="message">No history matches these filters.</p>
-  } @else if (phone()) {
+  } @else if (compact()) {
     <ph-history-card-list
       [items]="store.items()"
       [totalCount]="store.totalCount()"

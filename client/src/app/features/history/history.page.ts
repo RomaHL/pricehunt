@@ -1,6 +1,6 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, DestroyRef, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, Signal, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatDialog } from '@angular/material/dialog';
 import { MatExpansionModule } from '@angular/material/expansion';
@@ -11,7 +11,7 @@ import { HistoryItem } from '../../core/api/history.api';
 import { LocationsApi } from '../../core/api/locations.api';
 import { orEmptyList } from '../../core/api/or-empty-list';
 import { SuppliersApi } from '../../core/api/suppliers.api';
-import { PHONE_MEDIA_QUERY } from '../../core/layout/breakpoints';
+import { COMPACT_MEDIA_QUERY, PHONE_MEDIA_QUERY } from '../../core/layout/breakpoints';
 import { parseIsoDate } from '../../core/time/local-date';
 import { HistoryCardList } from './components/history-card-list/history-card-list';
 import { HistoryFiltersForm } from './components/history-filters/history-filters';
@@ -52,13 +52,17 @@ export class HistoryPage {
   protected readonly suppliers = toSignal(orEmptyList(inject(SuppliersApi).getAll(), 'suppliers'), {
     initialValue: [],
   });
-  protected readonly phone = toSignal(
-    this.breakpoints.observe(PHONE_MEDIA_QUERY).pipe(map((state) => state.matches)),
-    { initialValue: this.breakpoints.isMatched(PHONE_MEDIA_QUERY) },
-  );
+  protected readonly phone = this.matches(PHONE_MEDIA_QUERY);
+  protected readonly compact = this.matches(COMPACT_MEDIA_QUERY);
 
   constructor() {
     this.store.connect(inject(ActivatedRoute), inject(DestroyRef));
+  }
+
+  private matches(query: string): Signal<boolean> {
+    return toSignal(this.breakpoints.observe(query).pipe(map((state) => state.matches)), {
+      initialValue: this.breakpoints.isMatched(query),
+    });
   }
 
   protected openDetails(item: HistoryItem): void {
