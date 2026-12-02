@@ -12,6 +12,7 @@ internal static class HistoryFeature
         var group = endpoints.MapGroup("/api").WithTags("History");
 
         group.MapGet("/history", GetHistory).WithName(nameof(GetHistory));
+        group.MapGet("/searches/{id:guid}", GetSearch).WithName(nameof(GetSearch));
 
         return endpoints;
     }
@@ -30,6 +31,31 @@ internal static class HistoryFeature
         var result = await reader.GetPageAsync(query, cancellationToken);
         var items = result.Records.Select(record => ToItem(record, ports)).ToList();
         return TypedResults.Ok(new HistoryPage(items, query.Page, query.PageSize, result.TotalCount));
+    }
+
+    private static async Task<Results<Ok<SearchDetails>, NotFound>> GetSearch(
+        Guid id,
+        IHistoryReader reader,
+        IPortCatalog ports,
+        CancellationToken cancellationToken)
+    {
+        var search = await reader.GetSearchAsync(id, cancellationToken);
+        if (search is null)
+        {
+            return TypedResults.NotFound();
+        }
+
+        return TypedResults.Ok(new SearchDetails(
+            search.Id,
+            ToRouteEnd(search.FromLocation, ports),
+            ToRouteEnd(search.ToLocation, ports),
+            search.FromDate,
+            search.ToDate,
+            search.CreatedAt,
+            search.CompletedAt,
+            search.Status,
+            search.SupplierIds,
+            search.Responses));
     }
 
     private static HistoryItem ToItem(HistoryRecord record, IPortCatalog ports) => new(

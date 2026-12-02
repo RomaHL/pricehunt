@@ -1,6 +1,7 @@
 using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using PriceHunt.Api.Features.History;
+using PriceHunt.Api.Persistence.Entities;
 
 namespace PriceHunt.Api.Persistence;
 
@@ -18,6 +19,50 @@ internal sealed class EfHistoryReader(IDbContextFactory<PriceHuntDbContext> cont
             .ToListAsync(cancellationToken);
 
         return new HistoryRecords([.. page.Select(ToRecord)], totalCount);
+    }
+
+    public async Task<SearchDetailsRecord?> GetSearchAsync(Guid searchId, CancellationToken cancellationToken)
+    {
+        await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
+
+        var search = await context.Searches
+            .AsNoTracking()
+            .AsSplitQuery()
+            .Where(search => search.Id == searchId)
+            .Select(search => new
+            {
+                search.Id,
+                search.FromLocation,
+                search.ToLocation,
+                search.FromDate,
+                search.ToDate,
+                search.CreatedAtUtc,
+                search.CompletedAtUtc,
+                search.Status,
+                SupplierIds = search.Suppliers
+                    .OrderBy(supplier => supplier.SupplierId)
+                    .Select(supplier => supplier.SupplierId)
+                    .ToList(),
+                Responses = search.Responses
+                    .OrderBy(response => response.ReceivedAtUtc)
+                    .ThenBy(response => response.Id)
+                    .ToList(),
+            })
+            .SingleOrDefaultAsync(cancellationToken);
+
+        return search is null
+            ? null
+            : new SearchDetailsRecord(
+                search.Id,
+                search.FromLocation,
+                search.ToLocation,
+                search.FromDate,
+                search.ToDate,
+                new DateTimeOffset(search.CreatedAtUtc),
+                search.CompletedAtUtc is { } completedAtUtc ? new DateTimeOffset(completedAtUtc) : null,
+                search.Status,
+                search.SupplierIds,
+                [.. search.Responses.Select(ToResponseItem)]);
     }
 
     private static IQueryable<HistoryRow> Rows(PriceHuntDbContext context) =>
@@ -103,6 +148,17 @@ internal sealed class EfHistoryReader(IDbContextFactory<PriceHuntDbContext> cont
         row.PriceCents is { } cents ? Money.FromCents(cents) : null,
         row.Currency,
         row.ResponseTimeMs);
+
+    private static SearchResponseItem ToResponseItem(SupplierResponseEntity response) => new(
+        response.Id,
+        response.SupplierId,
+        response.SupplierName,
+        response.Status,
+        response.PriceCents is { } cents ? Money.FromCents(cents) : null,
+        response.Currency,
+        response.ResponseTimeMs,
+        response.ErrorMessage,
+        new DateTimeOffset(response.ReceivedAtUtc));
 
     private sealed class HistoryRow
     {

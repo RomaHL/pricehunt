@@ -435,7 +435,28 @@ Rules:
 - `supplierIds` and locations are not checked against the configuration: history may contain suppliers that were removed since. An unknown value simply matches nothing.
 - Only `Persistence` knows EF Core: the feature defines `IHistoryReader`, `Persistence/EfHistoryReader` implements it. A page is two SQL statements, `COUNT(*)` and the page with `ORDER BY ... LIMIT ... OFFSET`; the final projection selects plain columns, and cents and UTC conversion happen on the materialized rows. A test captures the SQL with a command interceptor to make sure no client-side evaluation happens.
 
-`GET /api/searches/{id}` returns one search with all its supplier rows. It backs the "search details" view in the history screen.
+`GET /api/searches/{id}` returns one search with all its supplier rows in arrival order (`receivedAt`, then `id`), or `404 application/problem+json`. It backs the "search details" view in the history screen.
+
+```json
+{
+  "id": "6f1c...",
+  "from": { "code": "NLRTM", "name": "Rotterdam" },
+  "to":   { "code": "CNSHA", "name": "Shanghai" },
+  "fromDate": "2026-12-10",
+  "toDate": "2026-12-20",
+  "createdAt": "2026-12-02T10:00:00Z",
+  "completedAt": "2026-12-02T10:00:06Z",
+  "status": "TimedOut",
+  "supplierIds": ["bluewake", "stormpetrel", "quietharbor"],
+  "responses": [
+    {
+      "id": 1042, "supplierId": "bluewake", "supplierName": "Bluewake Freight",
+      "status": "Succeeded", "price": 1835.40, "currency": "USD", "responseTimeMs": 1820,
+      "errorMessage": null, "receivedAt": "2026-12-02T10:00:01.82Z"
+    }
+  ]
+}
+```
 
 ### 5.8 Reference data
 
