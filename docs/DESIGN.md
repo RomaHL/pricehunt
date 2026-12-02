@@ -532,12 +532,12 @@ client/src/
 
 ### 6.3 Search stream and stale-result protection
 
-`SseClient.stream<T>(url, body)` returns a cold `Observable<SseMessage>`:
+`SseClient.stream(url, body)` returns a cold `Observable<SseMessage>`:
 
 - `fetch` with `Accept: text/event-stream` and an `AbortController`.
 - `response.body` is piped through `TextDecoderStream` into the incremental `SseParser`, which handles frames split across chunks and several frames in one chunk.
-- Teardown (unsubscribe) calls `abort()`. The server sees `RequestAborted`.
-- HTTP 400 becomes a typed validation error; network failures become a stream error.
+- Teardown calls `abort()` when the subscriber leaves before the stream has ended (unsubscribe, `switchMap`); the server sees `RequestAborted`. A stream that already completed or failed is not aborted.
+- HTTP 400 becomes an `ApiValidationError` carrying the problem details `errors`; any other failed status becomes an `HttpStatusError`; network failures become a stream error. A rejection caused by the abort itself is not reported.
 
 Three independent guards keep old results out of a new search:
 
