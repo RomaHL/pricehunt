@@ -6,3 +6,9 @@ $desktop: 960px;
     @content;
   }
 }
+
+@mixin below($breakpoint) {
+  @media (max-width: $breakpoint - 0.02px) {
+    @content;
+  }
+}

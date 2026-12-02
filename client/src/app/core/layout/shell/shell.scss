@@ -47,6 +47,20 @@
   @include mixins.touch-target;
 }
 
+.nav-label {
+  @include breakpoints.below(breakpoints.$tablet) {
+    @include mixins.visually-hidden;
+  }
+}
+
+.theme-toggle {
+  @include mat.icon-button-overrides(
+    (
+      state-layer-size: tokens.$touch-target-min,
+    )
+  );
+}
+
 .nav-link--active {
   background-color: var(--mat-sys-secondary-container);
   color: var(--mat-sys-on-secondary-container);

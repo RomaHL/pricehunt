@@ -10,10 +10,20 @@
         ariaCurrentWhenActive="page"
       >
         <mat-icon aria-hidden="true">{{ link.icon }}</mat-icon>
-        {{ link.label }}
+        <span class="nav-label">{{ link.label }}</span>
       </a>
     }
   </nav>
+  <button
+    mat-icon-button
+    type="button"
+    class="theme-toggle"
+    aria-label="Dark theme"
+    [attr.aria-pressed]="theme.isDark()"
+    (click)="theme.toggle()"
+  >
+    <mat-icon aria-hidden="true">{{ theme.isDark() ? 'dark_mode' : 'light_mode' }}</mat-icon>
+  </button>
 </mat-toolbar>
 
 <main class="content">

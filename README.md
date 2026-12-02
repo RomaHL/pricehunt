@@ -2,7 +2,7 @@
 
 ## Overview
 
-PriceHunt searches for shipping prices between two ports for a date range. The server asks seven simulated suppliers at once and streams each price to the browser as soon as it arrives, so the list fills up cheapest first while slow suppliers are still answering. Every search and every supplier response is saved, and a history screen lets you filter, sort and page through them.
+PriceHunt searches for shipping prices between two ports for a date range. The server asks seven simulated suppliers at once and streams each price to the browser as soon as it arrives, so the list fills up cheapest first while slow suppliers are still answering. Every search and every supplier response is saved, and a history screen lets you filter, sort and page through them. The app follows the system light or dark theme; a toolbar button switches it and remembers the choice.
 
 The repository has two projects: `server/` (ASP.NET Core API, .NET 11, EF Core with SQLite) and `client/` (Angular 22 with Angular Material).
 
