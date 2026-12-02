@@ -51,7 +51,7 @@
         @if (item.responseTimeMs !== null) {
           {{ item.responseTimeMs | seconds | number: '1.1-1' }} s
         } @else {
-          <span aria-label="No response time">–</span>
+          <span aria-hidden="true">–</span><span class="visually-hidden">No response time</span>
         }
       </td>
     </ng-container>
@@ -64,6 +64,7 @@
       tabindex="0"
       (click)="itemSelected.emit(item)"
       (keydown.enter)="itemSelected.emit(item)"
+      (keydown.space)="$event.preventDefault(); itemSelected.emit(item)"
     ></tr>
   </table>
 </div>

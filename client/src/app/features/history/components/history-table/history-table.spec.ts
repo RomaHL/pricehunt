@@ -122,10 +122,20 @@ describe('HistoryTable', () => {
     expect(silent.querySelector('ph-status-chip')?.textContent).toContain('No response');
   });
 
-  it('selects a row on click and with Enter', () => {
+  it('selects a row on click, with Enter and with Space without scrolling the page', () => {
     rows()[1].click();
     rows()[2].dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    const space = new KeyboardEvent('keydown', { key: ' ', cancelable: true });
+    rows()[0].dispatchEvent(space);
 
-    expect(selected.map((row) => row.id)).toEqual([2, 3]);
+    expect(selected.map((row) => row.id)).toEqual([2, 3, 1]);
+    expect(space.defaultPrevented).toBe(true);
+  });
+
+  it('describes a missing response time in text, not only with a dash', () => {
+    const cell = rows()[2].querySelector('.mat-column-responseTime');
+
+    expect(cell?.textContent).toContain('No response time');
+    expect(cell?.querySelector('[aria-label]')).toBeNull();
   });
 });
