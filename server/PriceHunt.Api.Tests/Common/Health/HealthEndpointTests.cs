@@ -1,10 +1,9 @@
 using System.Net;
-using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace PriceHunt.Api.Tests.Common.Health;
 
-public sealed class HealthEndpointTests(WebApplicationFactory<Program> factory)
-    : IClassFixture<WebApplicationFactory<Program>>
+public sealed class HealthEndpointTests(PriceHuntApiFactory factory)
+    : IClassFixture<PriceHuntApiFactory>
 {
     [Fact]
     public async Task Health_returns_ok()

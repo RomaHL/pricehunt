@@ -3,13 +3,12 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace PriceHunt.Api.Tests.Common.Errors;
 
-public sealed class GlobalExceptionHandlerTests(WebApplicationFactory<Program> factory)
-    : IClassFixture<WebApplicationFactory<Program>>
+public sealed class GlobalExceptionHandlerTests(PriceHuntApiFactory factory)
+    : IClassFixture<PriceHuntApiFactory>
 {
     private const string ThrowingPath = "/test/throw";
     private const string SecretMessage = "secret internal detail";

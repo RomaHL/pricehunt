@@ -321,7 +321,7 @@ data: {"searchId":"6f1c...","status":"TimedOut","totalCount":7,"respondedCount":
 
 ### 5.6 Persistence
 
-EF Core with SQLite, file `pricehunt.db` next to the application (connection string in `appsettings.json`). Migrations live in `Persistence/Migrations` and are applied with `Database.MigrateAsync()` at startup, so a fresh clone creates the schema on first run.
+EF Core with SQLite, file `pricehunt.db` next to the application: the connection string `ConnectionStrings:PriceHunt` in `appsettings.json` is validated on start (`PersistenceOptions`), and a relative file path is resolved against the content root, so the file lands in the API project folder whatever directory the app is started from. Migrations live in `Persistence/Migrations` and are applied by `app.MigrateDatabaseAsync()` (`Database.MigrateAsync()`) before the app starts listening, so a fresh clone creates the schema on first run. Migrations are generated code (`generated_code = true` in `.editorconfig`), so analyzers do not run on them.
 
 ```mermaid
 erDiagram
@@ -444,7 +444,7 @@ Rules:
 | --- | --- | --- |
 | Unit | xUnit + `FakeTimeProvider` + fake suppliers | Session: arrival order, isolation of failures, deadline gives `TimedOut`, client cancel gives `Cancelled` and cancels supplier tokens, all answered gives `Completed`, `NoResponse` rows |
 | Unit | xUnit | `SimulatedSupplier` behaviours with a seeded random source, request validator |
-| Integration | `WebApplicationFactory` + in-memory SQLite (shared open connection) | SSE endpoint end to end, persistence of every status, history filters, each sort column, paging |
+| Integration | `WebApplicationFactory` + in-memory SQLite (shared open connection) | SSE endpoint end to end, persistence of every status, fresh database migrated on startup, history filters, each sort column, paging |
 
 Time is never real in unit tests: `FakeTimeProvider.Advance` drives delays and the deadline, so the suite is fast and stable.
 

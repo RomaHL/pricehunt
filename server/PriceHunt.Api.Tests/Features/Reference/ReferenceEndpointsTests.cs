@@ -1,9 +1,9 @@
-using Microsoft.AspNetCore.Mvc.Testing;
+using PriceHunt.Api.Tests.Common;
 
 namespace PriceHunt.Api.Tests.Features.Reference;
 
-public sealed class ReferenceEndpointsTests(WebApplicationFactory<Program> factory)
-    : IClassFixture<WebApplicationFactory<Program>>
+public sealed class ReferenceEndpointsTests(PriceHuntApiFactory factory)
+    : IClassFixture<PriceHuntApiFactory>
 {
     private const int CatalogPortCount = 15;
 

@@ -44,3 +44,6 @@ dotnet_naming_style.underscore_camel.capitalization = camel_case
 # xUnit requires public test classes; test names use underscores.
 dotnet_diagnostic.CA1515.severity = none
 dotnet_diagnostic.CA1707.severity = none
+
+[server/PriceHunt.Api/Persistence/Migrations/**.cs]
+generated_code = true

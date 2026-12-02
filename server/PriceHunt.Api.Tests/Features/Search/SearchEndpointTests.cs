@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.ServerSentEvents;
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
+using PriceHunt.Api.Tests.Common;
 
 namespace PriceHunt.Api.Tests.Features.Search;
 
@@ -10,8 +11,11 @@ public sealed class SearchEndpointTests : IDisposable
     private static readonly Uri SearchUri = new("/api/search", UriKind.Relative);
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    private readonly WebApplicationFactory<Program> _factory = new WebApplicationFactory<Program>()
-        .WithWebHostBuilder(builder => builder
+    private readonly PriceHuntApiFactory _rootFactory = new();
+    private readonly WebApplicationFactory<Program> _factory;
+
+    public SearchEndpointTests() =>
+        _factory = _rootFactory.WithWebHostBuilder(builder => builder
             .UseSetting("Suppliers:MinDelayMs", "1")
             .UseSetting("Suppliers:MaxDelayMs", "20"));
 
@@ -69,7 +73,7 @@ public sealed class SearchEndpointTests : IDisposable
         Assert.True(problem.GetProperty("errors").TryGetProperty("toLocation", out _));
     }
 
-    public void Dispose() => _factory.Dispose();
+    public void Dispose() => _rootFactory.Dispose();
 
     private sealed record SearchBody(
         string FromLocation,
