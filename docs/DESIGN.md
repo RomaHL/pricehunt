@@ -507,14 +507,17 @@ client/src/
 │   ├── core/
 │   │   ├── api/                         # typed API clients and DTOs, one file per resource
 │   │   ├── sse/                         # sse-parser.ts (pure), sse-client.ts (fetch + abort)
+│   │   ├── motion/                      # motion constants, PREFERS_REDUCED_MOTION token
 │   │   └── layout/                      # shell with toolbar and navigation
 │   ├── features/
 │   │   ├── search/
+│   │   │   ├── search.routes.ts         # lazy child route that provides SearchStore
 │   │   │   ├── search.page.ts           # container
 │   │   │   ├── search.store.ts          # signal store, provided at route level
 │   │   │   ├── components/              # search-form, search-progress, supplier-status-strip,
 │   │   │   │                            # results-list, result-card
-│   │   │   └── lib/                     # sorted-insert.ts, flip-list.directive.ts
+│   │   │   └── lib/                     # sorted-insert.ts, search-result.ts, search-status.ts,
+│   │   │                                # flip-list.directive.ts
 │   │   └── history/
 │   │       ├── history.page.ts
 │   │       ├── history.store.ts
@@ -542,34 +545,43 @@ client/src/
 Three independent guards keep old results out of a new search:
 
 1. **Abort.** `switchMap` unsubscribes the previous stream, which aborts its request.
-2. **Search id.** The store accepts an event only if `event.searchId === currentSearchId()`. Bytes that were already read before the abort are dropped here.
+2. **Search id.** Starting a search sets `currentSearchId` to `null`. Only a `search-started` that arrives while it is `null` is accepted, and it sets the id. Every other event is accepted only if `event.searchId === currentSearchId()`. Bytes that were already read before the abort are dropped here.
 3. **Reset.** Starting a search clears results and counters before the first event of the new search arrives.
 
 ### 6.4 Search form
 
-`SearchForm` is presentational: `locations`, `suppliers` and `running` in, `searchRequested` and `cancelRequested` out. The page loads the reference data and owns the stream.
+`SearchForm` is presentational: `locations` and `suppliers` in, `searchRequested` out. The page loads the reference data; the stream is owned by `SearchStore` (6.5).
 
 - Fields: from port, to port (autocomplete over `/api/locations`; a port must be picked from the list, free text is invalid), one date range field (`mat-date-range-input` with a range picker) for from date and to date, suppliers (`mat-selection-list` with checkboxes, all selected by default, "Select all" / "Select none"). Ports and dates start empty.
 - Validators: required, port picked from the list, different ports (group validator, shown on the To field through an `ErrorStateMatcher`), at least one supplier. `fromDate <= toDate` is enforced by Material's own range validators (`matStartDateInvalid` / `matEndDateInvalid`), so there is no duplicate custom rule.
 - The request carries the dates as local calendar days (`yyyy-MM-dd`, never via `toISOString`) and the selected supplier ids in catalog order.
-- A new search can be started at any time; the Cancel button is enabled while a search runs and aborts it.
+- A new search can be started at any time. Cancel lives in the progress area (6.5), not in the form, so on phones it stays reachable in the sticky progress bar while the user scrolls the results.
 
 ### 6.5 Search store and progress
 
-`SearchStore` (route-provided service) holds private writable signals and exposes read-only signals and `computed` values:
+`SearchStore` (provided by the lazy search route in `search.routes.ts`) holds private writable signals and exposes read-only signals and `computed` values:
 
 - `status`: `idle | running | completed | timedOut | cancelled | error`
 - `results`: quotes sorted by price
-- `suppliers`: per-supplier state `pending | succeeded | failed | noResponse`
-- `respondedCount`, `totalCount`, `failedCount`, `cheapest`
+- `suppliers`: per-supplier state `pending | succeeded | failed | noResponse`, with the failure `reason`
+- `started` (a `search-started` was accepted), `respondedCount`, `totalCount`, `failedCount`, `cheapest`, `errorMessage`
 
-The progress area shows "5 of 7 suppliers responded", a progress bar, the failed count, a final chip (Completed / Timed out / Cancelled) and a compact supplier status strip so a silent or failed supplier is obvious.
+The store owns the orchestration: `search(request)` resets the state and pushes the request into a `Subject` piped through `switchMap`; `cancel()` pushes `null`, which only aborts. The page calls these two methods and binds the signals.
+
+- A second outcome for a supplier that is no longer `pending` is ignored, so result track keys stay unique.
+- `search-ended` sets the final status from the event; suppliers still `pending` become `noResponse`.
+- **Cancel is decided on the client.** After the abort nobody reads the server's `search-ended`, so `cancel()` sets `cancelled` itself and applies the same `noResponse` rule. The server records `Cancelled` on its side (5.3).
+- **Errors.** A stream error sets `error` with a user-facing message (`ApiValidationError`: "The search request was rejected.", anything else: "The search could not be completed."). A stream that completes without `search-ended` sets `error` with "The connection to the server was lost."
+- The store lives as long as the route's injector, so the last results are still shown after visiting History and coming back. A search that is running then finishes in the background (at most the 6 s limit).
+
+The progress area (`SearchProgress`) shows "5 of 7 suppliers responded", the failed count, a progress bar (indeterminate until `search-started`, then responded / total), a final chip (Completed / Timed out / Cancelled / Failed, through the shared `StatusChip`), an error message, and the Cancel button, enabled while running. Below it, `SupplierStatusStrip` shows one pill per supplier (icon and name; the state as visually hidden text; a failed pill is focusable and shows the reason in a tooltip), so a silent or failed supplier is obvious.
 
 ### 6.6 Sorted list without flicker
 
 - **Sorted insertion.** Each quote is inserted at its position found by binary search (price, then `receivedAt`). The list is never fully re-sorted; a new array is produced so signals notify.
 - **Stable identity.** `@for (... ; track item.key)` with `key = searchId + supplierId`, so existing DOM nodes are moved, not recreated.
-- **FLIP animation.** `FlipListDirective` records each row's position before an update, lets Angular render, then animates the difference with `element.animate({ transform: [translateY(delta), none] })` (Web Animations API, ~200 ms). New rows fade in. Animations are skipped when `prefers-reduced-motion` is set.
+- **FLIP animation.** `FlipListDirective` (`[phFlipList]="results()"` on the `<ol>`) runs an `afterRenderEffect` on every change of the list. For each row it measures the layout position relative to the list (bounding box minus the row's current `translateY`), so page scroll and content above the list do not count as movement, and compares it with the position stored after the previous render. A moved row is animated from where it is on screen to its new place with `element.animate([{ transform: translateY(offset) }, { transform: none }])` (Web Animations API, 200 ms); a row that is still sliding is cancelled and continues from its visual position. New rows fade in.
+- **Reduced motion.** `PREFERS_REDUCED_MOTION` (`core/motion`) is a function read on every update, so changing the OS setting takes effect without reload. When it is set, or when `matchMedia` is not available, no animation runs.
 
 ### 6.7 History screen
 
@@ -584,12 +596,12 @@ The progress area shows "5 of 7 suppliers responded", a progress bar, the failed
 
 - Mobile first. Breakpoints: `< 600px` phone, `600-959px` tablet, `>= 960px` desktop, defined once in `_breakpoints.scss`.
 - Usable at 360 px: no horizontal page scroll, touch targets at least 44 px.
-- Search: form in one column on phones with a full-width Search button; from 600px two columns (from | to, then the date range and the supplier list across both columns, suppliers in two columns) with the buttons right-aligned. Results as cards, progress stays visible at the top while scrolling.
+- Search: form in one column on phones with a full-width Search button; from 600px two columns (from | to, then the date range and the supplier list across both columns, suppliers in two columns) with the buttons right-aligned. Results are one `ResultCard` component: a card on phones (rank, supplier and response time, price on the right), a single row from 600px. The progress area sticks below the toolbar while scrolling (`sticky-below-toolbar` mixin); the toolbar heights are tokens applied to `mat-toolbar` with `mat.toolbar-overrides`, so the sticky offset and the toolbar cannot drift apart. The supplier strip scrolls with the results to keep the sticky area small.
 - History: filters in a collapsible panel on phones; the table becomes a card list with a sort select. The structural switch uses CDK `BreakpointObserver`; spacing and layout use SCSS mixins.
 
 ### 6.9 Accessibility
 
-- Progress and final status are announced through an `aria-live="polite"` region.
+- Progress and final status are announced through an `aria-live="polite"`, `aria-atomic` region in the progress area: every count change ("3 of 7 suppliers responded, 1 failed") and the final status ("Search timed out. 6 of 7 suppliers responded"). The final chip is `aria-hidden` because the region already says it. Errors use `role="alert"`.
 - All controls are reachable by keyboard; focus is visible.
 - Status is never conveyed by color alone (chip text plus icon).
 
@@ -599,7 +611,7 @@ The progress area shows "5 of 7 suppliers responded", a progress bar, the failed
 | --- | --- |
 | Unit | `SseParser` (split frames, multiple frames, comments), `sortedInsert`, `history-query-params` |
 | Store | Stale `searchId` events ignored, counters, final status, reset on new search |
-| Component | Results render in order, final chip, history table requests on sort and page |
+| Component | Results render in order and reuse their rows, final chip and announcement, Cancel, supplier strip text; history table requests on sort and page |
 | E2E (Playwright) | Live search shows sorted results and a final state; a second search replaces the first |
 
 ---

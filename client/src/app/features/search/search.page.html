@@ -1,0 +1,24 @@
+<h1 class="title">Search</h1>
+<ph-search-form
+  [locations]="locations()"
+  [suppliers]="suppliers()"
+  (searchRequested)="store.search($event)"
+/>
+
+@if (store.status() !== 'idle') {
+  <ph-search-progress
+    class="progress"
+    [status]="store.status()"
+    [started]="store.started()"
+    [respondedCount]="store.respondedCount()"
+    [totalCount]="store.totalCount()"
+    [failedCount]="store.failedCount()"
+    [errorMessage]="store.errorMessage()"
+    (cancelRequested)="store.cancel()"
+  />
+  <section class="results" aria-labelledby="results-title">
+    <h2 id="results-title" class="results-title">Prices</h2>
+    <ph-supplier-status-strip [suppliers]="store.suppliers()" />
+    <ph-results-list [results]="store.results()" [finished]="!store.running()" />
+  </section>
+}

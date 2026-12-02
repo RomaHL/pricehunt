@@ -1,6 +1,30 @@
 @use 'tokens';
+@use 'mixins';
+
+:host {
+  display: block;
+}
 
 .title {
   margin: 0 0 tokens.$space-4;
   font: var(--mat-sys-headline-small);
+}
+
+.progress {
+  @include mixins.sticky-below-toolbar;
+  display: block;
+  margin-block: tokens.$space-4 tokens.$space-2;
+  padding-block: tokens.$space-3;
+  background-color: var(--mat-sys-surface);
+}
+
+.results {
+  display: flex;
+  flex-direction: column;
+  gap: tokens.$space-3;
+}
+
+.results-title {
+  margin: 0;
+  font: var(--mat-sys-title-medium);
 }

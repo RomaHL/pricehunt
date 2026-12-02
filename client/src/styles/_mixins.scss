@@ -29,3 +29,13 @@
   white-space: nowrap;
   border: 0;
 }
+
+@mixin sticky-below-toolbar {
+  position: sticky;
+  top: tokens.$toolbar-height-phone;
+  z-index: tokens.$z-sticky;
+
+  @include breakpoints.from(breakpoints.$tablet) {
+    top: tokens.$toolbar-height;
+  }
+}

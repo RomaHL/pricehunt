@@ -47,10 +47,8 @@ import {
 export class SearchForm {
   readonly locations = input<readonly Port[]>([]);
   readonly suppliers = input<readonly SupplierSummary[]>([]);
-  readonly running = input(false);
 
   readonly searchRequested = output<SearchRequest>();
-  readonly cancelRequested = output();
 
   protected readonly errors = { PORT_NOT_SELECTED, SAME_PORTS, NO_SUPPLIER_SELECTED };
   protected readonly displayPort = displayPort;

@@ -132,13 +132,4 @@ describe('SearchForm', () => {
       'Select at least one supplier.',
     );
   });
-
-  it('enables Cancel only while a search is running', async () => {
-    const cancel = await loader.getHarness(MatButtonHarness.with({ text: 'Cancel' }));
-    expect(await cancel.isDisabled()).toBe(true);
-
-    fixture.componentRef.setInput('running', true);
-
-    expect(await cancel.isDisabled()).toBe(false);
-  });
 });

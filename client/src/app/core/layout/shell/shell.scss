@@ -1,3 +1,4 @@
+@use '@angular/material' as mat;
 @use 'tokens';
 @use 'breakpoints';
 @use 'mixins';
@@ -15,6 +16,12 @@
   gap: tokens.$space-2;
   padding-inline: tokens.$space-2;
   background-color: var(--mat-sys-surface-container);
+  @include mat.toolbar-overrides(
+    (
+      standard-height: tokens.$toolbar-height,
+      mobile-height: tokens.$toolbar-height-phone,
+    )
+  );
 
   @include breakpoints.from(breakpoints.$tablet) {
     padding-inline: tokens.$space-4;
