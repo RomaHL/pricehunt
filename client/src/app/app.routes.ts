@@ -5,7 +5,7 @@ export const routes: Routes = [
   {
     path: 'search',
     title: 'Search · PriceHunt',
-    loadComponent: () => import('./features/search/search.page').then((m) => m.SearchPage),
+    loadChildren: () => import('./features/search/search.routes').then((m) => m.SEARCH_ROUTES),
   },
   {
     path: 'history',
