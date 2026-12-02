@@ -1,0 +1,11 @@
+@if (results().length > 0) {
+  <ol class="list" [phFlipList]="results()" aria-label="Prices, cheapest first">
+    @for (result of results(); track result.key; let index = $index) {
+      <li class="item">
+        <ph-result-card [result]="result" [rank]="index + 1" [cheapest]="index === 0" />
+      </li>
+    }
+  </ol>
+} @else if (finished()) {
+  <p class="empty">No prices received.</p>
+}

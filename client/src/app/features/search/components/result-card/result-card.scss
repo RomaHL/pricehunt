@@ -1,0 +1,75 @@
+@use 'tokens';
+@use 'breakpoints';
+
+:host {
+  display: block;
+}
+
+.card {
+  display: grid;
+  grid-template-areas:
+    'rank supplier price'
+    'rank time price';
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: tokens.$space-3;
+  row-gap: tokens.$space-1;
+  padding: tokens.$space-3 tokens.$space-4;
+
+  @include breakpoints.from(breakpoints.$tablet) {
+    grid-template-areas: 'rank supplier time price';
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    column-gap: tokens.$space-6;
+  }
+}
+
+.card--cheapest {
+  border-color: var(--mat-sys-primary);
+}
+
+.rank {
+  grid-area: rank;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-title-medium);
+}
+
+.supplier {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: tokens.$space-1 tokens.$space-2;
+  grid-area: supplier;
+  min-width: 0;
+}
+
+.supplier-name {
+  overflow-wrap: anywhere;
+  font: var(--mat-sys-title-small);
+}
+
+.cheapest {
+  display: inline-flex;
+  align-items: center;
+  gap: tokens.$space-1;
+  color: var(--mat-sys-primary);
+  font: var(--mat-sys-label-medium);
+}
+
+.cheapest-icon {
+  width: tokens.$icon-size-sm;
+  height: tokens.$icon-size-sm;
+  font-size: tokens.$icon-size-sm;
+}
+
+.response-time {
+  grid-area: time;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
+}
+
+.price {
+  grid-area: price;
+  justify-self: end;
+  font: var(--mat-sys-title-large);
+  font-variant-numeric: tabular-nums;
+}
