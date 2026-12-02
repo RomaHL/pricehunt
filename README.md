@@ -29,6 +29,16 @@ cd client && npm start
 
 On first run the API creates `pricehunt.db` next to the API project and applies the migrations.
 
+### Demo data
+
+The history starts empty. To fill it with about 30 past searches from the last 14 days (several routes, every final status, failures and suppliers that never answered), start the API with demo history turned on:
+
+```bash
+dotnet run --project server/PriceHunt.Api -- --Seed:DemoHistory=true
+```
+
+It is off by default (`Seed:DemoHistory` in `appsettings.json`) and the environment variable `Seed__DemoHistory=true` works too. The demo is only written into an empty database, so to start over, stop the API and delete `server/PriceHunt.Api/pricehunt.db`.
+
 ## How to run tests
 
 ```bash
