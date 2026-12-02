@@ -290,12 +290,12 @@ Events. Every payload carries `searchId`, so the client can drop anything that d
 
 ```text
 event: search-started
-data: {"searchId":"6f1c...","startedAt":"2026-12-02T10:00:00Z","timeoutMs":6000,
+data: {"searchId":"6f1c...","startedAt":"2026-12-02T10:00:00+00:00","timeoutMs":6000,
        "suppliers":[{"id":"bluewake","name":"Bluewake Freight"}, ...]}
 
 event: quote
 data: {"searchId":"6f1c...","supplierId":"bluewake","supplierName":"Bluewake Freight",
-       "price":1835.40,"currency":"USD","responseTimeMs":1820,"receivedAt":"2026-12-02T10:00:01.82Z"}
+       "price":1835.40,"currency":"USD","responseTimeMs":1820,"receivedAt":"2026-12-02T10:00:01.82+00:00"}
 
 event: supplier-failed
 data: {"searchId":"6f1c...","supplierId":"stormpetrel","supplierName":"Stormpetrel Freight",
@@ -409,7 +409,7 @@ Response:
     {
       "id": 1042,
       "searchId": "6f1c...",
-      "receivedAt": "2026-12-02T10:00:01.82Z",
+      "receivedAt": "2026-12-02T10:00:01.82+00:00",
       "from": { "code": "NLRTM", "name": "Rotterdam" },
       "to":   { "code": "CNSHA", "name": "Shanghai" },
       "supplierId": "bluewake",
@@ -444,15 +444,15 @@ Rules:
   "to":   { "code": "CNSHA", "name": "Shanghai" },
   "fromDate": "2026-12-10",
   "toDate": "2026-12-20",
-  "createdAt": "2026-12-02T10:00:00Z",
-  "completedAt": "2026-12-02T10:00:06Z",
+  "createdAt": "2026-12-02T10:00:00+00:00",
+  "completedAt": "2026-12-02T10:00:06+00:00",
   "status": "TimedOut",
   "supplierIds": ["bluewake", "stormpetrel", "quietharbor"],
   "responses": [
     {
       "id": 1042, "supplierId": "bluewake", "supplierName": "Bluewake Freight",
       "status": "Succeeded", "price": 1835.40, "currency": "USD", "responseTimeMs": 1820,
-      "errorMessage": null, "receivedAt": "2026-12-02T10:00:01.82Z"
+      "errorMessage": null, "receivedAt": "2026-12-02T10:00:01.82+00:00"
     }
   ]
 }
@@ -467,6 +467,7 @@ Rules:
 
 - **Configuration:** `SearchOptions` (`Timeout`, default 6 s; `PersistenceTimeout`, default 5 s) and `SuppliersOptions`, both validated on start.
 - **Errors:** global exception handler returning `ProblemDetails`; validation errors as `ValidationProblem`.
+- **Timestamps:** every API timestamp is a UTC `DateTimeOffset`, serialized by System.Text.Json as ISO 8601 with an explicit `+00:00` offset (for example `2026-12-02T10:00:01.82+00:00`), not `Z`. Both are valid ISO 8601; the default is kept so no custom converter is needed.
 - **Logging:** structured logs with a `searchId` scope: search started, every outcome with duration, final status.
 - **API docs:** built-in OpenAPI document plus Scalar UI at `/scalar` in Development. The SSE contract is documented in this file because OpenAPI does not describe event streams well.
 - **CORS:** not needed in development (Angular dev proxy). In production the client would be served by the API or a CORS policy would be added.
