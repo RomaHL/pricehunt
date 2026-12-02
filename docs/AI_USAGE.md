@@ -47,3 +47,14 @@ This project was built with Claude Code (Anthropic) as a pair programmer. The ru
 - Approved the commit plan -> three server commits: validator, session, SSE endpoint.
 
 **Verified by me:** Ran all the curl commands from the stage: all suppliers, without quietharbor, a search stopped with Ctrl+C, and an invalid request. Read all the files created in this stage.
+
+## Stage 3: Persistence (2026-12-02)
+
+**AI (Claude Code):** Planned and implemented DESIGN.md 5.6: EF Core SQLite entities, configurations, `PriceHuntDbContext`, the `InitialCreate` migration, migration on startup, and `EfSearchRecorder` using `IDbContextFactory` in place of the no-op recorder. Added integration tests on a shared in-memory SQLite database, updated DESIGN.md 5.6 and 5.10, and split the work into three commits that each build and pass tests.
+
+**Me:**
+- Set the stage scope and constraints: 5.6 in full, plus the 5.3 order (publish then persist; final status and `NoResponse` rows saved in `finally` with their own token) -> the session was left unchanged and only the recorder was replaced.
+- Set the required tests: Completed, TimedOut and Cancelled searches saved with the right rows, failures keeping their reason, a fresh database created on startup -> `SearchPersistenceTests` and `DatabaseStartupTests`.
+- Asked for an explanation of the DbContext lifetime and why `IDbContextFactory` is used -> explanation added to DESIGN.md 5.6 ("Lifetimes").
+
+**Verified by me:** Ran manual checks of the stage and reviewed all the code; both found no problems, and no changes were requested.
