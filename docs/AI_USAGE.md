@@ -114,3 +114,18 @@ This project was built with Claude Code (Anthropic) as a pair programmer. The ru
 - Approved the plan and the commit plan without changes -> seven commits.
 
 **Verified by me:** Tested the whole history screen manually and found no problems. Read all the code from this stage and requested no changes. I may rework parts of the UI and UX after the main functionality is finished.
+
+
+## Stage 8: Quality pass (2026-12-02)
+
+**AI (Claude Code):** Reviewed the whole codebase against `CLAUDE.md` and DESIGN.md, probed the API with malformed requests, checked every screen at 360-1280px and reported findings before changing anything. Fixed them with failing-first tests (400 instead of 500 for bad input, a bounded wait for suppliers that ignore cancellation, case-insensitive supplier filter, tablet table overflow, progress bar growing at the end of a search, keyboard and screen-reader gaps, dead code). Added a config contract test, client tests for the FLIP directive, card list and filters, Playwright E2E with a CI job, `docs/REQUIREMENTS_TRACE.md`, the missing README sections and DESIGN.md updates, and split the work into 14 commits.
+
+**Me:**
+- Set the stage scope: a requirements trace, a strict review of concurrency, cancellation, task exceptions, CTS disposal, EF tracking, error handling, accessibility, comments and SCSS, layout checks at 360px, 768px and desktop, no warnings, lint and CI green, DESIGN.md matching the code, and findings shown before any fix -> the findings list and plan came first, and no code changed until I approved.
+- Chose to have the README gaps drafted in this stage, instead of a separate stage or writing them myself -> new README sections on streaming, the database, decisions and trade-offs, what I would do differently, and AI usage.
+- Chose to run E2E in CI as well, instead of the recommended local-only setup, so reviewers can see the whole flow passing in an automated pipeline -> `e2e` job in `.github/workflows/ci.yml`.
+- Chose the card list below 960px over a compact table or keeping the inner scroll -> `COMPACT_MEDIA_QUERY` in `breakpoints.ts`, cards on tablets, the table from 960px.
+- Kept the three proposed parallel tasks (supplier drain, client tests, E2E) in this session instead of separate sessions -> all fixes were made and checked together.
+- Approved the plan, including the optional case-insensitive supplier filter, and the 14-commit plan without changes.
+
+**Verified by me:** Checked everything from this stage manually and found no problems. Read all the changes and requested no changes.
