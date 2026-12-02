@@ -160,3 +160,16 @@ This project was built with Claude Code (Anthropic) as a pair programmer. The ru
 **Me:**
 - Set the stage scope: the `Seed:DemoHistory` switch, off by default and mentioned in the README, about 30 searches over several routes and the last 14 days with realistic statuses and NoResponse rows, only into an empty database, and a DESIGN.md update -> `Persistence/Seeding`, the README "Demo data" section, DESIGN.md 5.6.
 - Approved the plan and the three-commit plan without changes.
+
+## Stage 10c: light and dark theme (2026-12-02)
+
+**AI (Claude Code):** Found that the Material theme already used `theme-type: color-scheme` and that components used only `--mat-sys-*` colors, so it proposed switching themes through the CSS `color-scheme` of `<html>` instead of a second compiled theme. Built `core/theme`: pure `theme.ts`, the `THEME_STORAGE` token (every `localStorage` access guarded), the `SYSTEM_PREFERS_DARK` signal over `matchMedia`, and a root `ThemeStore` that writes `data-theme`. Added the `color-scheme` mixin, a `color-scheme` meta tag and a pre-paint script in `index.html`, and a 44px "Dark theme" toggle with `aria-pressed` in the toolbar. Measured the toolbar at 360px: brand and labelled links ran into each other and the icon button was 40px, so the nav links became icon-only below 600px (new `below` breakpoint mixin) and the toggle got a 44px state layer. Added unit tests for the helpers, tokens, store and shell, and `theme.e2e.ts` with `@axe-core/playwright` (4.14.0, the newest release older than two weeks): system default, a saved choice after reload, the pre-paint script with `main.js` blocked, and the `color-contrast` rule on the search form with errors, results, history and the details dialog in both themes. axe found no violations. It broke the pre-paint script and one text color on purpose to confirm both tests fail, then restored them. Updated DESIGN.md 6.2, 6.8, 6.9, 6.10, a new 6.11 and decision 13, the README overview and the requirements trace.
+
+**Me:**
+- Set the stage scope: a light/dark toggle in the toolbar using Angular Material theming and `color-scheme`, the system theme as default, the choice saved in `localStorage`, custom colors only from `_tokens.scss`, and a contrast check in both themes -> `core/theme`, the toolbar toggle, `theme.e2e.ts`.
+- Chose to keep the existing `--mat-sys-*` colors in components and put only new colors into `_tokens.scss`, instead of the recommended semantic color tokens for every component color -> no component SCSS changed; DESIGN.md 6.11 states the rule.
+- Chose an axe E2E test over a one-off manual contrast check -> `@axe-core/playwright` and the contrast tests in both themes.
+- Chose icon-only navigation links on phones over a shorter brand, in case the toolbar did not fit at 360px -> the `nav-label` rule and the `below` breakpoint mixin.
+- Approved the plan and the four-commit plan without changes.
+
+**Verified by me:** Tested everything from this stage manually and found no problems; requested no changes.
