@@ -1,4 +1,6 @@
+@use 'tokens';
+
 .title {
-  margin: 0;
+  margin: 0 0 tokens.$space-4;
   font: var(--mat-sys-headline-small);
 }
