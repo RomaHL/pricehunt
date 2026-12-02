@@ -143,3 +143,12 @@ This project was built with Claude Code (Anthropic) as a pair programmer. The ru
 - Approved the plan and both commit plans without changes: four commits for the fixes and the README, then two docs commits instead of one.
 
 **Verified by me:** Read the README rewrite and the four fix commits and requested no changes. Ran the README commands myself and checked how the README renders.
+
+## Stage 10a: stable Playwright E2E (2026-12-02)
+
+**AI (Claude Code):** Found that E2E tests, `npm run e2e` and a CI job already existed, but ran against whatever was on ports 5080/4200 with the shipped settings. It also found that the "second search" test could start before any result had arrived, because `of 7 suppliers responded` already matched `0 of 7`. It added an E2E environment: `appsettings.E2E.json` (fixed seed, 100-1500 ms delays, a 3 s timeout, its own `pricehunt.e2e.db`), an `e2e` launch profile on port 5180, an `ng serve` `e2e` configuration on port 4300, and `E2EConfigurationTests` to check those values. It rewrote the two search tests to check the final status chip and to wait for a real first result, and added a history test that filters by its own route and checks sorting by price with status chips last. It also moved shared helpers to `e2e/support`, ran the tests with one worker, added a build step to the CI job, and updated DESIGN.md 5.10 and 6.10, the README and the requirements trace. It ran the suite 5 times in a row (15/15) while the dev apps were running, and pointed out that the seed fixes the random sequence but not which supplier gets which price.
+
+**Me:**
+- Set the stage scope: the three scenarios, an E2E environment with a fixed `Suppliers:Seed` and shorter delays, `npm run e2e`, and a CI job that starts both apps -> `search.e2e.ts`, `history.e2e.ts`, `appsettings.E2E.json`, the `e2e` job.
+- Chose dedicated E2E ports over reusing 5080/4200, so a running dev app can never replace the E2E setup -> the `e2e` launch profile (5180), `ng serve --configuration e2e` (4300) and `proxy.e2e.conf.json`.
+- Approved the plan and the six-commit plan without changes.
