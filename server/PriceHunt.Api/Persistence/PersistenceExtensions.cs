@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using PriceHunt.Api.Features.History;
 using PriceHunt.Api.Features.Search;
+using PriceHunt.Api.Persistence.Seeding;
 
 namespace PriceHunt.Api.Persistence;
 
@@ -23,8 +24,14 @@ internal static class PersistenceExtensions
             builder.UseSqlite(ResolveConnectionString(options.ConnectionString, environment.ContentRootPath));
         });
 
+        services.AddOptions<SeedOptions>()
+            .BindConfiguration(SeedOptions.SectionName)
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+
         services.AddSingleton<ISearchRecorder, EfSearchRecorder>();
         services.AddSingleton<IHistoryReader, EfHistoryReader>();
+        services.AddSingleton<DemoHistorySeeder>();
         return services;
     }
 
@@ -35,6 +42,9 @@ internal static class PersistenceExtensions
         await using var context = await contextFactory.CreateDbContextAsync(cancellationToken);
         await context.Database.MigrateAsync(cancellationToken);
     }
+
+    public static Task SeedDemoHistoryAsync(this WebApplication app) =>
+        app.Services.GetRequiredService<DemoHistorySeeder>().SeedAsync(app.Lifetime.ApplicationStopping);
 
     private static string ResolveConnectionString(string connectionString, string contentRootPath)
     {

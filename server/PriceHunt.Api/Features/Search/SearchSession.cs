@@ -6,7 +6,7 @@ namespace PriceHunt.Api.Features.Search;
 
 internal sealed partial class SearchSession
 {
-    private const string UnavailableReason = "Supplier unavailable";
+    public const string UnavailableReason = "Supplier unavailable";
     private const string ErrorReason = "Supplier error";
 
     private readonly ValidatedSearch _search;

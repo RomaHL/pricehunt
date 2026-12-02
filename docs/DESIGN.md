@@ -142,7 +142,8 @@ server/PriceHunt.Api/
 │   ├── Search/                   # endpoint, request, validator, SearchSession, events, status
 │   └── History/                  # endpoint, query, handler, sorting, DTOs, search details
 ├── Suppliers/                    # ISupplier, SimulatedSupplier, options, registry, DI extension
-└── Persistence/                  # DbContext, entities, configurations, migrations, EfSearchRecorder
+└── Persistence/                  # DbContext, entities, configurations, migrations, EfSearchRecorder,
+                                  # opt-in demo history seeder (Seeding/)
 ```
 
 Rules:
@@ -384,6 +385,21 @@ Recorder operations:
 | `RecordOutcomeAsync` | One `SupplierResponses` row: `Succeeded` with price and currency, or `Failed` with the safe reason in `ErrorMessage` |
 | `CompleteAsync` | Final status and `CompletedAtUtc` on the search plus one `NoResponse` row per missing supplier, in one `SaveChangesAsync` (one transaction). A missing search row throws, which the session logs |
 
+#### Demo history (opt-in)
+
+`Seed:DemoHistory` (`SeedOptions`, default `false`) turns on `DemoHistorySeeder`. `Program.cs` calls `app.SeedDemoHistoryAsync()` right after the migrations. When the flag is on and `Searches` has no rows, the seeder writes 30 past searches in one `SaveChangesAsync`, so the write is one transaction and a failed start never leaves a partial demo that would block the next attempt. When the database already has searches, it logs that it skipped and writes nothing. Only an empty database is seeded, so starting over means deleting the database file.
+
+`DemoHistoryGenerator` builds the entities without touching the database. It simulates searches from the real configuration, so the demo looks like what the app would have recorded:
+
+- `CreatedAtUtc` falls in the 14 days before `TimeProvider.GetUtcNow()`. Searches are generated oldest first, with UUIDv7 ids, so ids grow with time.
+- The route is one of six fixed routes between catalog ports, so routes repeat and the route filter has something to find. Travel dates start 3-30 days after the search and last 3-14 days.
+- About half the searches select every supplier (the UI default); the rest select a random 2-6 of them, in configuration order.
+- Each supplier gets a delay from `Suppliers:MinDelayMs`-`MaxDelayMs`. A `Silent` supplier never answers, a `Flaky` one fails at its `FailureRate` with the session's `Supplier unavailable` reason, and the others return a price in the configured range and currency.
+- About 15% of searches are `Cancelled` at a random moment before the timeout. Otherwise a search is `Completed` at its slowest answer when every supplier answered within `Search:Timeout`, else `TimedOut` at the timeout.
+- Suppliers that had not answered when the search ended get a `NoResponse` row stamped with `CompletedAtUtc`, exactly as `CompleteAsync` writes them.
+
+The random sequence uses a fixed seed (`DemoHistorySeeder.DemoRandomSeed`), so every run produces the same demo relative to "now". It uses its own `Random`, not the suppliers' `IRandomSource`, because it runs once on one thread.
+
 ### 5.7 History API
 
 `GET /api/history`
@@ -465,7 +481,7 @@ Rules:
 
 ### 5.9 Cross-cutting concerns
 
-- **Configuration:** `SearchOptions` (`Timeout`, default 6 s; `PersistenceTimeout`, default 5 s; `CancellationGracePeriod`, default 1 s) and `SuppliersOptions`, both validated on start.
+- **Configuration:** `SearchOptions` (`Timeout`, default 6 s; `PersistenceTimeout`, default 5 s; `CancellationGracePeriod`, default 1 s), `SuppliersOptions` and `SeedOptions` (`DemoHistory`, default `false`, see 5.6), all validated on start.
 - **Errors:** global exception handler returning `ProblemDetails`; validation errors as `ValidationProblem`. A `BadHttpRequestException` (malformed JSON, a query value of the wrong type) becomes its own status code (`400`) with a generic title and is logged at Information; anything else is a `500` without internals, logged at Error.
 - **Timestamps:** every API timestamp is a UTC `DateTimeOffset`, serialized by System.Text.Json as ISO 8601 with an explicit `+00:00` offset (for example `2026-12-02T10:00:01.82+00:00`), not `Z`. Both are valid ISO 8601; the default is kept so no custom converter is needed.
 - **Logging:** structured logs with a `searchId` scope: search started, every outcome with duration, final status.
@@ -482,6 +498,8 @@ Rules:
 | Contract | xUnit + `WebApplicationFactory` | The shipped `appsettings.json`: 7 suppliers, one `Flaky` at 0.3, one `Silent`, 500-5000 ms delays, 6 s timeout |
 | E2E contract | xUnit + `WebApplicationFactory` with `UseEnvironment("E2E")` | `appsettings.E2E.json`: fixed seed, slowest answer shorter than the timeout, timeout shorter than the shipped one, the shipped suppliers |
 | Integration | `WebApplicationFactory` + in-memory SQLite (shared open connection) | SSE endpoint end to end, persistence of every status, fresh database migrated on startup, history filters, each sort column, paging |
+| Unit | xUnit | `DemoHistoryGenerator` over several seeds: count, 14-day window, one response per selected supplier, behaviour per supplier, status matches how the search ended, known routes; the demo seed shows every search and response status |
+| Integration | `WebApplicationFactory` + in-memory SQLite + `FakeTimeProvider` | `Seed:DemoHistory` fills an empty database on startup and leaves a database with searches alone; the shipped default is off |
 
 Time is never real in unit tests: `FakeTimeProvider.Advance` drives delays and the deadline, so the suite is fast and stable.
 
@@ -654,6 +672,7 @@ The progress area (`SearchProgress`) shows "5 of 7 suppliers responded", the fai
 | 9 | Signal stores, no NgRx | NgRx Store / SignalStore | Two screens with local state; a store library would add more code than it saves |
 | 10 | URL as history state | Component state | Reload-safe and shareable |
 | 11 | `TimeProvider` everywhere | `DateTime.UtcNow`, real delays in tests | Deterministic, fast tests of timeouts |
+| 12 | Opt-in demo seeder in `Persistence` that writes entities in one transaction at startup | Replaying searches through `ISearchRecorder`; EF `UseAsyncSeeding`; `HasData` | One atomic write instead of about 250, no partial demo; `UseAsyncSeeding` also needs a sync `UseSeeding` for EF tooling and hides the step; `HasData` would put demo rows into migrations and every database |
 
 ---
 

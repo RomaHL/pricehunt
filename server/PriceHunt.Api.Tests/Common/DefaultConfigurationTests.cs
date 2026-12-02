@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using PriceHunt.Api.Features.Search;
+using PriceHunt.Api.Persistence.Seeding;
 using PriceHunt.Api.Suppliers;
 
 namespace PriceHunt.Api.Tests.Common;
@@ -26,5 +27,13 @@ public sealed class DefaultConfigurationTests(PriceHuntApiFactory factory) : ICl
         var options = factory.Services.GetRequiredService<IOptions<SearchOptions>>().Value;
 
         Assert.Equal(TimeSpan.FromSeconds(6), options.Timeout);
+    }
+
+    [Fact]
+    public void Demo_history_is_off_by_default()
+    {
+        var options = factory.Services.GetRequiredService<IOptions<SeedOptions>>().Value;
+
+        Assert.False(options.DemoHistory);
     }
 }

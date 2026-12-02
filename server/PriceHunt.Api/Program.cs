@@ -24,6 +24,7 @@ builder.Services
 var app = builder.Build();
 
 await app.MigrateDatabaseAsync();
+await app.SeedDemoHistoryAsync();
 
 app.UseErrorHandling();
 
