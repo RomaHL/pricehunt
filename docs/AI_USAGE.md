@@ -73,3 +73,17 @@ This project was built with Claude Code (Anthropic) as a pair programmer. The ru
 - Decided to keep the default `+00:00` timestamp offset instead of `Z` -> DESIGN.md examples in 5.4 and 5.7 and a Timestamps rule in 5.9.
 
 **Verified by me:** Reviewed all new changes before the commits and requested no changes. Ran all tests, read the SQL test output, checked the endpoints in Scalar and checked the client.
+
+## Stage 5: Client foundation (2026-12-02)
+
+**AI (Claude Code):** Planned and implemented DESIGN.md 6.1-6.4 and the search form layout from 6.8: the SSE parser and SSE client in `core/sse`, typed locations, suppliers and search API clients in `core/api`, the search form with its validators, and a search page that logs stream events to the console. Wrote 48 new client tests. During its own browser check it found that a search that had already finished was still aborted, fixed it with a test that failed first, updated DESIGN.md 6.3, 6.4 and 6.8, and split the work into six commits, each checked on its own for build, tests and lint.
+
+**Me:**
+- Set the stage scope and the required tests: SSE parser (frame split across chunks, several frames in one chunk, comments), SSE client (abort on unsubscribe, HTTP 400 to a validation error), form validators; no results UI yet, events logged to the console -> `sse-parser.spec.ts`, `sse-client.spec.ts`, `search-form.validators.spec.ts`, console logging in `search.page.ts`.
+- Set the form layout: one column on phones, two columns from 600px, full-width Search button on phones -> `search-form.scss`, DESIGN.md 6.8.
+- Chose one date range field instead of two date pickers, against the AI's recommendation, because it looks better and fits the UX better -> `mat-date-range-input` in the search form, Material's range validators instead of a custom from/to date rule, a form test for a to date before the from date, DESIGN.md 6.4.
+- Chose empty ports and dates on load instead of default dates -> only suppliers are preselected.
+- Limited `core/api` to the clients search uses; history clients come with the history stage -> no unused history code in this stage.
+- Removed the AI usage commit from the proposed commit plan to do that step myself -> six code commits.
+
+**Verified by me:** Ran both apps and checked search, Cancel, phone widths and the network tab; found no errors. Reviewed the client code changes, but not the tests, before the commits and requested no changes.
