@@ -479,6 +479,7 @@ Rules:
 | --- | --- | --- |
 | Unit | xUnit + `FakeTimeProvider` + fake suppliers | Session: arrival order, isolation of failures, deadline gives `TimedOut`, client cancel gives `Cancelled` and cancels supplier tokens, all answered gives `Completed`, `NoResponse` rows |
 | Unit | xUnit | `SimulatedSupplier` behaviours with a seeded random source, request validator, a supplier that ignores cancellation |
+| Contract | xUnit + `WebApplicationFactory` | The shipped `appsettings.json`: 7 suppliers, one `Flaky` at 0.3, one `Silent`, 500-5000 ms delays, 6 s timeout |
 | Integration | `WebApplicationFactory` + in-memory SQLite (shared open connection) | SSE endpoint end to end, persistence of every status, fresh database migrated on startup, history filters, each sort column, paging |
 
 Time is never real in unit tests: `FakeTimeProvider.Advance` drives delays and the deadline, so the suite is fast and stable.
