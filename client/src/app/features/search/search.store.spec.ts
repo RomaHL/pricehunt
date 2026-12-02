@@ -132,7 +132,6 @@ describe('SearchStore', () => {
     streams[0].next(quote('s1', 'coralbay', 1200));
 
     expect(resultPrices()).toEqual([1200, 1800]);
-    expect(store.cheapest()?.supplierId).toBe('coralbay');
     expect(store.respondedCount()).toBe(3);
     expect(store.failedCount()).toBe(1);
     expect(store.suppliers().find((supplier) => supplier.id === 'stormpetrel')?.reason).toBe(
@@ -225,7 +224,6 @@ describe('SearchStore', () => {
     expect(store.totalCount()).toBe(0);
     expect(store.respondedCount()).toBe(0);
     expect(store.failedCount()).toBe(0);
-    expect(store.cheapest()).toBeNull();
   });
 
   it('ignores a second outcome for the same supplier', () => {

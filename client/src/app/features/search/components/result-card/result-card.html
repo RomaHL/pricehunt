@@ -11,7 +11,7 @@
   </div>
   <span class="response-time">
     <span class="visually-hidden">Response time </span>
-    {{ responseTimeSeconds() | number: '1.1-1' }} s
+    {{ result().responseTimeMs | seconds | number: '1.1-1' }} s
   </span>
   <span class="price">{{ result().price | currency: result().currency }}</span>
 </mat-card>

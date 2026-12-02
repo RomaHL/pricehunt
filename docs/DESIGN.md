@@ -528,8 +528,8 @@ client/src/
 │   │       ├── history-query-params.ts  # URL <-> query state mapping (pure, tested)
 │   │       ├── components/              # history-filters, history-table, history-card-list,
 │   │       │                            # history-price, search-details-dialog
-│   │       └── lib/                     # history-status.ts, history-view.ts, seconds.pipe.ts
-│   └── shared/                          # status-chip, duration pipe, route label, small UI pieces
+│   │       └── lib/                     # history-status.ts, history-view.ts
+│   └── shared/                          # status-chip, seconds pipe (milliseconds to seconds)
 └── styles/
     ├── _tokens.scss                     # spacing, radii, z-index, motion durations
     ├── _breakpoints.scss                # 600px, 960px + mixins
@@ -569,7 +569,7 @@ Three independent guards keep old results out of a new search:
 - `status`: `idle | running | completed | timedOut | cancelled | error`
 - `results`: quotes sorted by price
 - `suppliers`: per-supplier state `pending | succeeded | failed | noResponse`, with the failure `reason`
-- `started` (a `search-started` was accepted), `respondedCount`, `totalCount`, `failedCount`, `cheapest`, `errorMessage`
+- `started` (a `search-started` was accepted), `respondedCount`, `totalCount`, `failedCount`, `errorMessage`
 
 The store owns the orchestration: `search(request)` resets the state and pushes the request into a `Subject` piped through `switchMap`; `cancel()` pushes `null`, which only aborts. The page calls these two methods and binds the signals.
 

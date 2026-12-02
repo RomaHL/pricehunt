@@ -59,7 +59,6 @@ export class SearchStore {
   readonly totalCount = computed(() => this.suppliersState().length);
   readonly respondedCount = computed(() => this.countSuppliers('succeeded', 'failed'));
   readonly failedCount = computed(() => this.countSuppliers('failed'));
-  readonly cheapest = computed<SearchResult | null>(() => this.resultsState()[0] ?? null);
 
   constructor() {
     // switchMap unsubscribes the previous stream before the next one starts, which aborts its

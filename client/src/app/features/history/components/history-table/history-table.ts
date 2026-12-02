@@ -7,7 +7,7 @@ import { HistoryItem, HistorySortBy } from '../../../../core/api/history.api';
 import { HistorySort, PAGE_SIZE_OPTIONS, SORT_COLUMNS } from '../../history-query-params';
 import { HistoryPrice } from '../history-price/history-price';
 import { HistoryPageChange, toPageChange } from '../../lib/history-view';
-import { SecondsPipe } from '../../lib/seconds.pipe';
+import { SecondsPipe } from '../../../../shared/seconds/seconds.pipe';
 
 @Component({
   selector: 'ph-history-table',

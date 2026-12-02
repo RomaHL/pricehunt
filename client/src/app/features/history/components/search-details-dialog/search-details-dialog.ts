@@ -10,7 +10,7 @@ import { HistoryApi, SearchDetails } from '../../../../core/api/history.api';
 import { parseIsoDate } from '../../../../core/time/local-date';
 import { StatusChip } from '../../../../shared/status-chip/status-chip';
 import { SEARCH_STATUS } from '../../lib/history-status';
-import { SecondsPipe } from '../../lib/seconds.pipe';
+import { SecondsPipe } from '../../../../shared/seconds/seconds.pipe';
 import { HistoryPrice } from '../history-price/history-price';
 
 export interface SearchDetailsDialogData {
