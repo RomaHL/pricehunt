@@ -152,3 +152,11 @@ This project was built with Claude Code (Anthropic) as a pair programmer. The ru
 - Set the stage scope: the three scenarios, an E2E environment with a fixed `Suppliers:Seed` and shorter delays, `npm run e2e`, and a CI job that starts both apps -> `search.e2e.ts`, `history.e2e.ts`, `appsettings.E2E.json`, the `e2e` job.
 - Chose dedicated E2E ports over reusing 5080/4200, so a running dev app can never replace the E2E setup -> the `e2e` launch profile (5180), `ng serve --configuration e2e` (4300) and `proxy.e2e.conf.json`.
 - Approved the plan and the six-commit plan without changes.
+
+## Stage 10b: opt-in demo history (2026-12-02)
+
+**AI (Claude Code):** Proposed a seeder in `Persistence` that writes entities in one transaction after the migrations, instead of replaying searches through `ISearchRecorder`, EF `UseAsyncSeeding` or `HasData`. Built `SeedOptions`, `DemoHistoryGenerator` and `DemoHistorySeeder`. The generator simulates 30 searches over six fixed routes and the last 14 days from the real supplier and timeout settings, so the history shows Completed, TimedOut and Cancelled searches with Failed and NoResponse rows. The random seed is fixed, so every run gives the same demo relative to "now". It reused `SearchSession`'s "Supplier unavailable" reason instead of copying the text. Added generator tests over four seeds, startup tests for an empty and a non-empty database, and a test that the flag is off by default. Updated DESIGN.md 5.1, 5.6, 5.9, 5.10 and the decision log, the README and the requirements trace. Ran the README command against a scratch database: 30 searches and 155 rows, then a skip after a restart.
+
+**Me:**
+- Set the stage scope: the `Seed:DemoHistory` switch, off by default and mentioned in the README, about 30 searches over several routes and the last 14 days with realistic statuses and NoResponse rows, only into an empty database, and a DESIGN.md update -> `Persistence/Seeding`, the README "Demo data" section, DESIGN.md 5.6.
+- Approved the plan and the three-commit plan without changes.
