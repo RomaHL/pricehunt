@@ -59,6 +59,7 @@ jobs:
           cache-dependency-path: client/package-lock.json
       - run: npm ci
       - run: npx playwright install --with-deps chromium
+      - run: dotnet build ../server/PriceHunt.Api
       - run: npm run e2e
       - uses: actions/upload-artifact@v4
         if: failure()
