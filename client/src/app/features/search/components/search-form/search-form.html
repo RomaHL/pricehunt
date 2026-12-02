@@ -1,0 +1,108 @@
+<form class="form" [formGroup]="form" (ngSubmit)="submit()" aria-label="Search shipping prices">
+  <mat-form-field class="field">
+    <mat-label>From</mat-label>
+    <input matInput formControlName="from" [matAutocomplete]="fromPorts" />
+    <mat-autocomplete #fromPorts="matAutocomplete" [displayWith]="displayPort">
+      @for (port of fromOptions(); track port.code) {
+        <mat-option [value]="port">{{ displayPort(port) }} · {{ port.country }}</mat-option>
+      }
+    </mat-autocomplete>
+    @if (form.controls.from.hasError('required')) {
+      <mat-error>Choose the port of origin.</mat-error>
+    } @else if (form.controls.from.hasError(errors.PORT_NOT_SELECTED)) {
+      <mat-error>Choose a port from the list.</mat-error>
+    }
+  </mat-form-field>
+
+  <mat-form-field class="field">
+    <mat-label>To</mat-label>
+    <input
+      matInput
+      formControlName="to"
+      [matAutocomplete]="toPorts"
+      [errorStateMatcher]="toErrorStateMatcher"
+    />
+    <mat-autocomplete #toPorts="matAutocomplete" [displayWith]="displayPort">
+      @for (port of toOptions(); track port.code) {
+        <mat-option [value]="port">{{ displayPort(port) }} · {{ port.country }}</mat-option>
+      }
+    </mat-autocomplete>
+    @if (form.controls.to.hasError('required')) {
+      <mat-error>Choose the destination port.</mat-error>
+    } @else if (form.controls.to.hasError(errors.PORT_NOT_SELECTED)) {
+      <mat-error>Choose a port from the list.</mat-error>
+    } @else if (form.hasError(errors.SAME_PORTS)) {
+      <mat-error>Destination must differ from origin.</mat-error>
+    }
+  </mat-form-field>
+
+  <mat-form-field class="field field--wide">
+    <mat-label>Dates</mat-label>
+    <mat-date-range-input formGroupName="dates" [rangePicker]="datesPicker">
+      <input matStartDate formControlName="start" placeholder="From date" />
+      <input matEndDate formControlName="end" placeholder="To date" />
+    </mat-date-range-input>
+    <mat-datepicker-toggle matIconSuffix [for]="datesPicker" />
+    <mat-date-range-picker #datesPicker />
+    @if (
+      form.controls.dates.controls.start.hasError('matDatepickerParse') ||
+      form.controls.dates.controls.end.hasError('matDatepickerParse')
+    ) {
+      <mat-error>Enter valid dates.</mat-error>
+    } @else if (
+      form.controls.dates.controls.start.hasError('required') ||
+      form.controls.dates.controls.end.hasError('required')
+    ) {
+      <mat-error>Choose the from and to dates.</mat-error>
+    } @else if (
+      form.controls.dates.controls.start.hasError('matStartDateInvalid') ||
+      form.controls.dates.controls.end.hasError('matEndDateInvalid')
+    ) {
+      <mat-error>The to date must not be before the from date.</mat-error>
+    }
+  </mat-form-field>
+
+  <div class="suppliers field--wide" role="group" aria-labelledby="suppliers-label">
+    <div class="suppliers-header">
+      <span id="suppliers-label" class="suppliers-label">Suppliers</span>
+      <div class="suppliers-actions">
+        <button mat-button type="button" class="button" (click)="selectAllSuppliers()">
+          Select all
+        </button>
+        <button mat-button type="button" class="button" (click)="selectNoSuppliers()">
+          Select none
+        </button>
+      </div>
+    </div>
+    <mat-selection-list
+      class="supplier-list"
+      formControlName="supplierIds"
+      aria-labelledby="suppliers-label"
+    >
+      @for (supplier of suppliers(); track supplier.id) {
+        <mat-list-option [value]="supplier.id" togglePosition="before">
+          {{ supplier.name }}
+        </mat-list-option>
+      }
+    </mat-selection-list>
+    @if (
+      form.controls.supplierIds.touched &&
+      form.controls.supplierIds.hasError(errors.NO_SUPPLIER_SELECTED)
+    ) {
+      <p class="suppliers-error" role="alert">Select at least one supplier.</p>
+    }
+  </div>
+
+  <div class="actions field--wide">
+    <button mat-flat-button type="submit" class="button">Search</button>
+    <button
+      mat-stroked-button
+      type="button"
+      class="button"
+      [disabled]="!running()"
+      (click)="cancelRequested.emit()"
+    >
+      Cancel
+    </button>
+  </div>
+</form>

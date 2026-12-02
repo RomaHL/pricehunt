@@ -547,7 +547,12 @@ Three independent guards keep old results out of a new search:
 
 ### 6.4 Search form
 
-Fields: from port, to port (autocomplete over `/api/locations`), from date, to date (date pickers), suppliers (checkbox list, all selected by default, "select all / none"). Validators: required, different ports, `fromDate <= toDate`, at least one supplier. A new search can be started at any time; a Cancel button aborts the current one.
+`SearchForm` is presentational: `locations`, `suppliers` and `running` in, `searchRequested` and `cancelRequested` out. The page loads the reference data and owns the stream.
+
+- Fields: from port, to port (autocomplete over `/api/locations`; a port must be picked from the list, free text is invalid), one date range field (`mat-date-range-input` with a range picker) for from date and to date, suppliers (`mat-selection-list` with checkboxes, all selected by default, "Select all" / "Select none"). Ports and dates start empty.
+- Validators: required, port picked from the list, different ports (group validator, shown on the To field through an `ErrorStateMatcher`), at least one supplier. `fromDate <= toDate` is enforced by Material's own range validators (`matStartDateInvalid` / `matEndDateInvalid`), so there is no duplicate custom rule.
+- The request carries the dates as local calendar days (`yyyy-MM-dd`, never via `toISOString`) and the selected supplier ids in catalog order.
+- A new search can be started at any time; the Cancel button is enabled while a search runs and aborts it.
 
 ### 6.5 Search store and progress
 
@@ -579,7 +584,7 @@ The progress area shows "5 of 7 suppliers responded", a progress bar, the failed
 
 - Mobile first. Breakpoints: `< 600px` phone, `600-959px` tablet, `>= 960px` desktop, defined once in `_breakpoints.scss`.
 - Usable at 360 px: no horizontal page scroll, touch targets at least 44 px.
-- Search: form in one column on phones, results as cards, progress stays visible at the top while scrolling.
+- Search: form in one column on phones with a full-width Search button; from 600px two columns (from | to, then the date range and the supplier list across both columns, suppliers in two columns) with the buttons right-aligned. Results as cards, progress stays visible at the top while scrolling.
 - History: filters in a collapsible panel on phones; the table becomes a card list with a sort select. The structural switch uses CDK `BreakpointObserver`; spacing and layout use SCSS mixins.
 
 ### 6.9 Accessibility
