@@ -165,6 +165,29 @@ public sealed class SearchSessionTests
         Assert.Equal(SearchStatus.Completed, Ended(events).Status);
     }
 
+    [Fact]
+    public async Task Supplier_ignoring_cancellation_does_not_block_the_end_of_the_search()
+    {
+        var recorder = new RecordingSearchRecorder();
+        var stubborn = new SupplierIgnoringCancellation("stubborn");
+        var session = Start([_alpha, stubborn], recorder);
+        await NextAsync<SearchStartedEvent>(session);
+
+        _alpha.Respond(100m);
+        await NextAsync<QuoteEvent>(session);
+        _time.Advance(_options.Timeout);
+        var ended = await NextAsync<SearchEndedEvent>(session);
+        var completedBeforeGracePeriod = session.Completion.IsCompleted;
+        _time.Advance(_options.CancellationGracePeriod);
+        await session.Completion.WaitAsync(EventWaitLimit, TestContext.Current.CancellationToken);
+        stubborn.Release();
+
+        Assert.Equal(SearchStatus.TimedOut, ended.Status);
+        Assert.False(completedBeforeGracePeriod);
+        Assert.Equal(SearchStatus.TimedOut, recorder.Completion?.Status);
+        Assert.Equal("stubborn", Assert.Single(recorder.Completion!.NoResponse).Id);
+    }
+
     private SearchSession Start(IReadOnlyList<ISupplier> suppliers, ISearchRecorder? recorder = null) =>
         StartWithAbort(suppliers, recorder ?? new RecordingSearchRecorder(), TestContext.Current.CancellationToken);
 
@@ -199,4 +222,18 @@ public sealed class SearchSessionTests
     }
 
     private static SearchEndedEvent Ended(IEnumerable<SearchEvent> events) => Assert.IsType<SearchEndedEvent>(events.Last());
+
+    private sealed class SupplierIgnoringCancellation(string id) : ISupplier
+    {
+        private readonly TaskCompletionSource<SupplierQuote> _never = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public string Id => id;
+
+        public string Name => $"{id} name";
+
+        public Task<SupplierQuote> GetQuoteAsync(SupplierQuoteRequest request, CancellationToken cancellationToken) =>
+            _never.Task;
+
+        public void Release() => _never.TrySetResult(new SupplierQuote(1m, "USD"));
+    }
 }

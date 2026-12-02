@@ -246,7 +246,7 @@ sequenceDiagram
 3. For every selected supplier a task runs `GetQuoteAsync(sessionToken)` inside its own `try/catch` and writes exactly one `SupplierOutcome` (`Succeeded` or `Failed`) to an unbounded channel (`SingleReader = true`). Cancellation of the supplier is not an outcome; it simply ends the task. An `OperationCanceledException` that the supplier throws on its own while the session token is not cancelled counts as `Failed`. A failure never escapes the task, which is what isolates suppliers from each other.
 4. When all supplier tasks finish, the writer is completed. The session loop reads outcomes until the channel completes (Completed) or the session token fires (TimedOut or Cancelled). An outcome read after the status is decided is dropped.
 5. For each outcome the session first publishes the event, then persists it. Streaming latency is never blocked by the database. A persistence error is logged and does not break the stream.
-6. In `finally` the session cancels the session token, publishes `search-ended` (always, even when the client is gone; nobody reads it then) and completes the output channel, awaits all supplier tasks and completes the search with the final status and the list of suppliers without an outcome (`NoResponse`). Every recorder call uses its own token with `Search:PersistenceTimeout`, never `RequestAborted`, otherwise a cancelled search could not be saved as `Cancelled`.
+6. In `finally` the session cancels the session token, publishes `search-ended` (always, even when the client is gone; nobody reads it then) and completes the output channel, waits for the supplier tasks and completes the search with the final status and the list of suppliers without an outcome (`NoResponse`). The wait for the supplier tasks is bounded by `Search:CancellationGracePeriod` (default 1 s), started before `search-ended` is published: a supplier that ignores its token (a real integration might) is logged as a warning and recorded as `NoResponse`, and it can no longer keep the response open or the search `Running`. Every recorder call uses its own token with `Search:PersistenceTimeout`, never `RequestAborted`, otherwise a cancelled search could not be saved as `Cancelled`.
 
 **Why the session produces into an output channel instead of being an `async` iterator itself.** C# does not allow `yield return` inside a `try` block that has a `catch`, and the session needs `catch (OperationCanceledException)` around its read loop. The session therefore runs as a task that writes `SearchEvent`s into an output channel; the endpoint returns `outputChannel.Reader.ReadAllAsync()` wrapped in an iterator whose `finally` awaits the session task. This also means the session finishes its bookkeeping even when nobody reads anymore.
 
@@ -465,7 +465,7 @@ Rules:
 
 ### 5.9 Cross-cutting concerns
 
-- **Configuration:** `SearchOptions` (`Timeout`, default 6 s; `PersistenceTimeout`, default 5 s) and `SuppliersOptions`, both validated on start.
+- **Configuration:** `SearchOptions` (`Timeout`, default 6 s; `PersistenceTimeout`, default 5 s; `CancellationGracePeriod`, default 1 s) and `SuppliersOptions`, both validated on start.
 - **Errors:** global exception handler returning `ProblemDetails`; validation errors as `ValidationProblem`. A `BadHttpRequestException` (malformed JSON, a query value of the wrong type) becomes its own status code (`400`) with a generic title and is logged at Information; anything else is a `500` without internals, logged at Error.
 - **Timestamps:** every API timestamp is a UTC `DateTimeOffset`, serialized by System.Text.Json as ISO 8601 with an explicit `+00:00` offset (for example `2026-12-02T10:00:01.82+00:00`), not `Z`. Both are valid ISO 8601; the default is kept so no custom converter is needed.
 - **Logging:** structured logs with a `searchId` scope: search started, every outcome with duration, final status.
@@ -478,7 +478,7 @@ Rules:
 | Level | Tool | What it covers |
 | --- | --- | --- |
 | Unit | xUnit + `FakeTimeProvider` + fake suppliers | Session: arrival order, isolation of failures, deadline gives `TimedOut`, client cancel gives `Cancelled` and cancels supplier tokens, all answered gives `Completed`, `NoResponse` rows |
-| Unit | xUnit | `SimulatedSupplier` behaviours with a seeded random source, request validator |
+| Unit | xUnit | `SimulatedSupplier` behaviours with a seeded random source, request validator, a supplier that ignores cancellation |
 | Integration | `WebApplicationFactory` + in-memory SQLite (shared open connection) | SSE endpoint end to end, persistence of every status, fresh database migrated on startup, history filters, each sort column, paging |
 
 Time is never real in unit tests: `FakeTimeProvider.Advance` drives delays and the deadline, so the suite is fast and stable.

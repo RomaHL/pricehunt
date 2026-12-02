@@ -11,4 +11,7 @@ internal sealed class SearchOptions
 
     [Range(typeof(TimeSpan), "00:00:00.001", "00:01:00", ParseLimitsInInvariantCulture = true)]
     public TimeSpan PersistenceTimeout { get; init; } = TimeSpan.FromSeconds(5);
+
+    [Range(typeof(TimeSpan), "00:00:00.001", "00:01:00", ParseLimitsInInvariantCulture = true)]
+    public TimeSpan CancellationGracePeriod { get; init; } = TimeSpan.FromSeconds(1);
 }

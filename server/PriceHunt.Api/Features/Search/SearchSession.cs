@@ -114,6 +114,7 @@ internal sealed partial class SearchSession
             .Select(supplier => new SearchSupplier(supplier.Id, supplier.Name))
             .ToList();
         var duration = _timeProvider.GetElapsedTime(startTimestamp);
+        var suppliersStopped = fanOut.WaitAsync(_options.CancellationGracePeriod, _timeProvider);
 
         Publish(new SearchEndedEvent(
             Id,
@@ -127,9 +128,21 @@ internal sealed partial class SearchSession
         _events.Writer.TryComplete();
         LogEnded(_logger, status, (long)duration.TotalMilliseconds);
 
-        await fanOut;
+        await WaitForSuppliersAsync(suppliersStopped);
         var completedAt = _timeProvider.GetUtcNow();
         await RecordAsync(token => _recorder.CompleteAsync(new SearchCompletion(Id, status, completedAt, noResponse), token));
+    }
+
+    private async Task WaitForSuppliersAsync(Task suppliersStopped)
+    {
+        try
+        {
+            await suppliersStopped;
+        }
+        catch (TimeoutException)
+        {
+            LogSuppliersStillRunning(_logger, _options.CancellationGracePeriod);
+        }
     }
 
     private async Task FanOutAsync(ChannelWriter<SupplierOutcome> writer, CancellationToken cancellationToken)
@@ -232,6 +245,9 @@ internal sealed partial class SearchSession
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Search ended {Status} after {DurationMs} ms")]
     private static partial void LogEnded(ILogger logger, SearchStatus status, long durationMs);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Suppliers did not stop within {GracePeriod} after the search ended")]
+    private static partial void LogSuppliersStillRunning(ILogger logger, TimeSpan gracePeriod);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Persisting search data failed")]
     private static partial void LogPersistenceFailed(ILogger logger, Exception exception);
