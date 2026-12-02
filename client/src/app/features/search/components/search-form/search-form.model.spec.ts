@@ -1,12 +1,6 @@
 import { Port } from '../../../../core/api/locations.api';
 import { SupplierSummary } from '../../../../core/api/suppliers.api';
-import {
-  SearchFormValue,
-  displayPort,
-  filterPorts,
-  toIsoDate,
-  toSearchRequest,
-} from './search-form.model';
+import { SearchFormValue, displayPort, filterPorts, toSearchRequest } from './search-form.model';
 
 const rotterdam: Port = { code: 'NLRTM', name: 'Rotterdam', country: 'Netherlands' };
 const shanghai: Port = { code: 'CNSHA', name: 'Shanghai', country: 'China' };
@@ -25,13 +19,6 @@ function formValue(overrides: Partial<SearchFormValue> = {}): SearchFormValue {
     ...overrides,
   };
 }
-
-describe('toIsoDate', () => {
-  it('keeps the local calendar day at both ends of the day', () => {
-    expect(toIsoDate(new Date(2026, 0, 1, 0, 0))).toBe('2026-01-01');
-    expect(toIsoDate(new Date(2026, 11, 31, 23, 59))).toBe('2026-12-31');
-  });
-});
 
 describe('toSearchRequest', () => {
   it('maps the form value to a search request', () => {

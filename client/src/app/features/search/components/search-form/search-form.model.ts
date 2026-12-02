@@ -1,6 +1,7 @@
 import { Port } from '../../../../core/api/locations.api';
 import { SearchRequest } from '../../../../core/api/search.api';
 import { SupplierSummary } from '../../../../core/api/suppliers.api';
+import { toIsoDate } from '../../../../core/time/local-date';
 
 export type PortInput = Port | string;
 
@@ -30,12 +31,6 @@ export function filterPorts(ports: readonly Port[], input: PortInput): readonly 
   return ports.filter((port) =>
     [port.code, port.name, port.country].some((text) => text.toLowerCase().includes(query)),
   );
-}
-
-export function toIsoDate(date: Date): string {
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${date.getFullYear()}-${month}-${day}`;
 }
 
 export function toSearchRequest(
