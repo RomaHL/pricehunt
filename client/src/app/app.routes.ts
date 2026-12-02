@@ -10,7 +10,7 @@ export const routes: Routes = [
   {
     path: 'history',
     title: 'History · PriceHunt',
-    loadComponent: () => import('./features/history/history.page').then((m) => m.HistoryPage),
+    loadChildren: () => import('./features/history/history.routes').then((m) => m.HISTORY_ROUTES),
   },
   { path: '**', redirectTo: 'search' },
 ];
