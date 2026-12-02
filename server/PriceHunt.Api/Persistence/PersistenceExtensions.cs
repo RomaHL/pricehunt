@@ -1,6 +1,7 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using PriceHunt.Api.Features.Search;
 
 namespace PriceHunt.Api.Persistence;
 
@@ -21,6 +22,7 @@ internal static class PersistenceExtensions
             builder.UseSqlite(ResolveConnectionString(options.ConnectionString, environment.ContentRootPath));
         });
 
+        services.AddSingleton<ISearchRecorder, EfSearchRecorder>();
         return services;
     }
 

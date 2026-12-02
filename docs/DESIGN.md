@@ -374,6 +374,16 @@ Type decisions:
 
 Concurrency: `ISearchRecorder` is implemented by `EfSearchRecorder`, which uses `IDbContextFactory<PriceHuntDbContext>` and creates one short-lived context per operation. Only the session loop calls the recorder, so a `DbContext` is never shared between threads.
 
+Lifetimes: `SearchSessionFactory`, and therefore the recorder, is a singleton, and a session finishes its bookkeeping after the request may already be gone (Cancelled). A scoped `DbContext` would be a captive dependency shared by every running search, or already disposed by the time `CompleteAsync` runs. The factory (singleton) hands out a fresh context per call instead; the context is created, used for one `SaveChangesAsync` and disposed within that call.
+
+Recorder operations:
+
+| Call | Writes |
+| --- | --- |
+| `StartAsync` | `Searches` row with status `Running` and one `SearchSuppliers` row per selected supplier |
+| `RecordOutcomeAsync` | One `SupplierResponses` row: `Succeeded` with price and currency, or `Failed` with the safe reason in `ErrorMessage` |
+| `CompleteAsync` | Final status and `CompletedAtUtc` on the search plus one `NoResponse` row per missing supplier, in one `SaveChangesAsync` (one transaction). A missing search row throws, which the session logs |
+
 ### 5.7 History API
 
 `GET /api/history`
@@ -447,6 +457,8 @@ Rules:
 | Integration | `WebApplicationFactory` + in-memory SQLite (shared open connection) | SSE endpoint end to end, persistence of every status, fresh database migrated on startup, history filters, each sort column, paging |
 
 Time is never real in unit tests: `FakeTimeProvider.Advance` drives delays and the deadline, so the suite is fast and stable.
+
+Every integration test uses `PriceHuntApiFactory`, which points `ConnectionStrings:PriceHunt` at a uniquely named shared-cache in-memory database (`Mode=Memory;Cache=Shared`) and keeps one connection open for the factory's lifetime, because such a database disappears when its last connection closes. Each `DbContext` still opens its own connection, as in production, and no test touches `pricehunt.db`. Persistence tests drive the search through `POST /api/search` with controllable suppliers and `FakeTimeProvider`, so Completed, TimedOut and Cancelled are reached without real delays; a recorder decorator signals when `CompleteAsync` has finished, because after a client abort the stream cannot tell the test when saving is done.
 
 ---
 

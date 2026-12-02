@@ -1,7 +1,6 @@
 using System.Net.ServerSentEvents;
 using System.Runtime.CompilerServices;
 using Microsoft.AspNetCore.Http.HttpResults;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using PriceHunt.Api.Features.Search.Events;
 
 namespace PriceHunt.Api.Features.Search;
@@ -17,7 +16,6 @@ internal static class SearchFeature
 
         services.AddSingleton<SearchRequestValidator>();
         services.AddSingleton<ISearchSessionFactory, SearchSessionFactory>();
-        services.TryAddSingleton<ISearchRecorder, NoOpSearchRecorder>();
         return services;
     }
 
