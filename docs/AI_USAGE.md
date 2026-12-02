@@ -101,3 +101,16 @@ This project was built with Claude Code (Anthropic) as a pair programmer. The ru
 - Deferred the page jump that happens when a new search clears the results while the page is scrolled to the bottom -> left as an open item; the code is unchanged.
 
 **Verified by me:** Tested the app manually, checking everything built in this stage and the results. Read all the new code added in this stage and requested no changes.
+
+## Stage 7: History screen (2026-12-02)
+
+**AI (Claude Code):** Planned and implemented DESIGN.md 6.7 and the history part of 6.8: the history API client, `history-query-params.ts`, a URL-driven `HistoryStore`, filters, the sortable and paged `mat-table`, the phone card list with a sort select, and the search details dialog. Wrote 64 new client tests. During its own browser check it found that typed dates changed the URL on every keystroke where they parsed and fixed it with a debounce, updated DESIGN.md 6.2, 6.7, 6.8 and 6.10, and split the work into seven commits, each checked for build, tests and lint.
+
+**Me:**
+- Set the stage scope and the required tests: URL as state through `history-query-params.ts`, date range defaulting to the last 7 days, supplier multi-select, ports, statuses, collapsible filters on phones, server-side `matSort` and `mat-paginator`, a card list with a sort select below 600px through `BreakpointObserver`, status chips, local dates, a search details dialog; tests for the mapping both ways and for the store's requests on filter, sort and page changes -> `history-query-params.spec.ts`, `history.store.spec.ts`.
+- Chose a status chip in the Price column instead of a separate Status column, and instead of adding a status sort to the server or a Status column without sorting -> five sortable columns in `history-table`, DESIGN.md 6.7 corrected.
+- Chose to always have a date range instead of allowing "any date" -> Reset goes back to the last 7 days, and every history request has a date range.
+- Chose to apply filters immediately instead of using an Apply button -> `history-filters` sends every complete change.
+- Approved the plan and the commit plan without changes -> seven commits.
+
+**Verified by me:** Tested the whole history screen manually and found no problems. Read all the code from this stage and requested no changes. I may rework parts of the UI and UX after the main functionality is finished.
