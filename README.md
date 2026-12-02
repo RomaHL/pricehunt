@@ -47,7 +47,7 @@ cd client && npm run lint
 cd client && npm run e2e
 ```
 
-`npm run e2e` runs the Playwright tests and starts the API and the client if they are not running yet. The first time, install the browser with `npx playwright install chromium`. CI runs all of the above on every push.
+`npm run e2e` runs the Playwright tests against an E2E environment (fixed supplier seed, shorter delays, own database): it starts the API on port 5180 and the client on port 4300 if they are not running yet, so it does not clash with the apps started above. The first time, install the browser with `npx playwright install chromium`. CI runs all of the above on every push.
 
 ## Architecture in short
 

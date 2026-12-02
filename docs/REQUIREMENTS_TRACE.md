@@ -1,6 +1,6 @@
 # Requirements trace
 
-Every requirement from [`ASSIGNMENT.md`](ASSIGNMENT.md), where it is implemented and which tests cover it. Server paths are relative to `server/PriceHunt.Api`, server tests to `server/PriceHunt.Api.Tests` (`Class.Method`). Client paths are relative to `client/src/app`, client tests are `file › test name`. E2E tests are in `client/e2e/search.e2e.ts`.
+Every requirement from [`ASSIGNMENT.md`](ASSIGNMENT.md), where it is implemented and which tests cover it. Server paths are relative to `server/PriceHunt.Api`, server tests to `server/PriceHunt.Api.Tests` (`Class.Method`). Client paths are relative to `client/src/app`, client tests are `file › test name`. E2E tests are in `client/e2e/search.e2e.ts` and `client/e2e/history.e2e.ts`.
 
 ## Stack
 
@@ -42,11 +42,11 @@ Every requirement from [`ASSIGNMENT.md`](ASSIGNMENT.md), where it is implemented
 
 | Requirement | Implemented in | Covered by |
 | --- | --- | --- |
-| Search form with locations, dates and suppliers (all selected); results appear progressively | `features/search/components/search-form`, `features/search/search.store.ts`, `search.page` | `search-form.spec.ts` (all tests), `search.store.spec.ts › counts responses and failures and keeps results sorted by price`; E2E `shows live prices sorted from cheapest and a final state` |
-| List sorted from cheapest to most expensive as results arrive | `features/search/lib/sorted-insert.ts`, `search-result.ts` (`compareResults`) | `sorted-insert.spec.ts › keeps the list sorted whatever the arrival order`, `search-result.spec.ts › orders by price, then by the time the price was received`; E2E `shows live prices sorted from cheapest and a final state` |
+| Search form with locations, dates and suppliers (all selected); results appear progressively | `features/search/components/search-form`, `features/search/search.store.ts`, `search.page` | `search-form.spec.ts` (all tests), `search.store.spec.ts › counts responses and failures and keeps results sorted by price`; E2E `shows live prices sorted from cheapest and ends with a final status chip` |
+| List sorted from cheapest to most expensive as results arrive | `features/search/lib/sorted-insert.ts`, `search-result.ts` (`compareResults`) | `sorted-insert.spec.ts › keeps the list sorted whatever the arrival order`, `search-result.spec.ts › orders by price, then by the time the price was received`; E2E `shows live prices sorted from cheapest and ends with a final status chip` |
 | No visible flicker or jumps while re-ordering | `@for ... track key` in `results-list`, `features/search/lib/flip-list.directive.ts` | `results-list.spec.ts › renders results in the given order, moving existing rows instead of recreating them`, `flip-list.directive.spec.ts` (all four tests) |
 | Progress ("5 of 7 suppliers responded") and a clear final state | `features/search/components/search-progress`, `lib/search-status.ts`, `supplier-status-strip` | `search-progress.spec.ts › announces how many suppliers responded and how many failed`, `search.store.spec.ts › ends as completed when the server reports Completed`, `› ends as timed out and marks suppliers without an answer as no response`; E2E (both tests) |
-| A new search cancels the previous one; old results never appear in the new one | `SearchStore` (abort via `switchMap`, `searchId` guard, reset) | `search.store.spec.ts › never shows a late result of the previous search in the new one`, `› ignores events with a search id that is not the current one`, `› clears results and counters when a new search starts, before its first event`; E2E `a second search replaces the first one` |
+| A new search cancels the previous one; old results never appear in the new one | `SearchStore` (abort via `switchMap`, `searchId` guard, reset) | `search.store.spec.ts › never shows a late result of the previous search in the new one`, `› ignores events with a search id that is not the current one`, `› clears results and counters when a new search starts, before its first event`; E2E `a second search started mid-way shows only its own results` |
 
 ## Part 2: Persistence and price history
 
@@ -70,7 +70,7 @@ Every requirement from [`ASSIGNMENT.md`](ASSIGNMENT.md), where it is implemented
 | Requirement | Implemented in | Covered by |
 | --- | --- | --- |
 | Separate history screen with start date, end date and supplier multi-select | `/history` route, `features/history/history.page`, `components/history-filters`, `history-query-params.ts`, `history.store.ts` | `history-filters.spec.ts` (all), `history-filters.model.spec.ts` (all), `history-query-params.spec.ts` (all), `history.store.spec.ts › writes new filters to the URL and requests them from the first page`, `› requests what the URL says` |
-| Table with Date, Route, Supplier, Price, Response time; sort by every column; paging | `components/history-table` (from 960px), `components/history-card-list` (below 960px), `HistoryStore.sort/changePage`, `EfHistoryReader.Sort` | `history-table.spec.ts › has a sortable header for every column`, `› flips the direction when the active column is clicked`, `› asks for the next page as a one-based page number`; `history-card-list.spec.ts` (all); `history.store.spec.ts › requests a new sort from the first page and keeps the filters`, `› requests another page and page size and keeps filters and sort`; `HistoryEndpointTests.Sorts_by_every_column_with_id_tiebreak_and_nulls_last`, `.Pages_through_all_rows_with_constant_total` |
+| Table with Date, Route, Supplier, Price, Response time; sort by every column; paging | `components/history-table` (from 960px), `components/history-card-list` (below 960px), `HistoryStore.sort/changePage`, `EfHistoryReader.Sort` | `history-table.spec.ts › has a sortable header for every column`, `› flips the direction when the active column is clicked`, `› asks for the next page as a one-based page number`; `history-card-list.spec.ts` (all); `history.store.spec.ts › requests a new sort from the first page and keeps the filters`, `› requests another page and page size and keeps filters and sort`; `HistoryEndpointTests.Sorts_by_every_column_with_id_tiebreak_and_nulls_last`, `.Pages_through_all_rows_with_constant_total`; E2E `the history page shows the search and sorts it by price` |
 
 ## Submission requirements
 
