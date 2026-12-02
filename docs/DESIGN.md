@@ -132,7 +132,6 @@ Two runnable projects, one command each:
 server/PriceHunt.Api/
 ├── Program.cs                    # composition root only: AddXxx() / MapXxx() calls
 ├── Common/
-│   ├── Endpoints/                # IEndpointModule-style registration helpers
 │   ├── Errors/                   # global exception handler, ProblemDetails
 │   ├── Health/                   # GET /api/health (built-in health checks)
 │   ├── OpenApi/                  # OpenAPI document, Scalar UI in Development
@@ -268,7 +267,7 @@ A search that includes the `Silent` supplier can never be `Completed`. This is e
 
 ### 5.4 Streaming protocol (SSE)
 
-Endpoint: `POST /api/search`, request `Content-Type: application/json`, response `Content-Type: text/event-stream`. Implemented with `TypedResults.ServerSentEvents`. Response compression is disabled for this route and each event is flushed immediately.
+Endpoint: `POST /api/search`, request `Content-Type: application/json`, response `Content-Type: text/event-stream`. Implemented with `TypedResults.ServerSentEvents`, which flushes each event immediately. The app adds no response compression middleware, so nothing buffers the stream.
 
 Request:
 
@@ -630,7 +629,7 @@ The progress area (`SearchProgress`) shows "5 of 7 suppliers responded", the fai
 | Task | What to change |
 | --- | --- |
 | Add a simulated supplier | One entry in `Suppliers:Items` in `appsettings.json` |
-| Add a real supplier | A class implementing `ISupplier` (typed `HttpClient` + resilience pipeline) and `services.AddSupplier<T>()` |
+| Add a real supplier | A singleton class implementing `ISupplier` that takes `IHttpClientFactory` (named client + resilience pipeline) and honours its `CancellationToken`, registered with `services.AddSupplier<T>()` |
 | Change the time limit | `Search:Timeout` in configuration |
 | Add a history filter | Parameter on `HistoryRequest` and `HistoryQuery`, a rule in `HistoryRequestValidator`, one `Where` in `EfHistoryReader`, a field in `history-filters` and in `history-query-params.ts` |
 | Add an SSE event | A record in `Features/Search/Events`, a case in the client `SearchEvent` union and in `SearchStore` |
