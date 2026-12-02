@@ -530,6 +530,8 @@ client/src/
 │   │   ├── sse/                         # sse-parser.ts (pure), sse-client.ts (fetch + abort)
 │   │   ├── motion/                      # motion constants, PREFERS_REDUCED_MOTION token
 │   │   ├── time/                        # local-date.ts (calendar days), CLOCK token
+│   │   ├── theme/                       # theme.ts (pure), ThemeStore, THEME_STORAGE and
+│   │   │                                # SYSTEM_PREFERS_DARK tokens
 │   │   └── layout/                      # shell with toolbar and navigation, breakpoints.ts
 │   │                                    # (PHONE_MEDIA_QUERY, COMPACT_MEDIA_QUERY)
 │   ├── features/
@@ -554,7 +556,7 @@ client/src/
     ├── _tokens.scss                     # spacing, radii, z-index, motion durations
     ├── _breakpoints.scss                # 600px, 960px + mixins
     ├── _mixins.scss
-    ├── _theme.scss                      # Angular Material theme
+    ├── _theme.scss                      # Angular Material theme, color-scheme switch
     └── styles.scss
 ```
 
@@ -637,10 +639,17 @@ The progress area (`SearchProgress`) shows "5 of 7 suppliers responded", the fai
 
 | Level | What it covers |
 | --- | --- |
-| Unit | `SseParser` (split frames, multiple frames, comments), `sortedInsert`, `history-query-params` (both ways, defaults, invalid values, local-midnight instants), history API params, local dates, `FlipListDirective` (moved rows slide from their old offset, new rows fade in, nothing moves with reduced motion) |
-| Store | Search: stale `searchId` events ignored, counters, final status, reset on new search. History (`RouterTestingHarness`): requests on URL, filter, sort and page changes, stale responses dropped, past-the-end page, errors, no requests after leaving |
+| Unit | `SseParser` (split frames, multiple frames, comments), `sortedInsert`, `theme.ts` (parse and resolve), theme tokens (blocked storage, system scheme changes), `history-query-params` (both ways, defaults, invalid values, local-midnight instants), history API params, local dates, `FlipListDirective` (moved rows slide from their old offset, new rows fade in, nothing moves with reduced motion) |
+| Store | Search: stale `searchId` events ignored, counters, final status, reset on new search. Theme: system default, saved choice wins, toggle saves, blocked storage still toggles, `data-theme` written. History (`RouterTestingHarness`): requests on URL, filter, sort and page changes, stale responses dropped, past-the-end page, errors, no requests after leaving |
 | Component | Results render in order and reuse their rows, final chip and announcement, Cancel, supplier strip text; history table sort and page events, keyboard selection and status chips; history card list sort, paging and selection; history filters debounce and URL following; search details dialog states |
 | E2E (Playwright, `client/e2e`) | A live search shows results sorted by price and ends with the final status chip; a second search started after the first results arrived shows only its own two suppliers; the history page shows the search (filtered by its route) and sorts it by price with status chips last. `npm run e2e` starts the API with the `e2e` launch profile (`ASPNETCORE_ENVIRONMENT=E2E`, port 5180) and `ng serve --configuration e2e` (port 4300, proxy to 5180) if they are not running (`webServer` with `reuseExistingServer`), so running dev apps on 5080/4200 never stand in for them. `appsettings.E2E.json` sets a fixed `Suppliers:Seed`, 100-1500 ms delays, a 3 s timeout (longer than the slowest answer, so a search without the silent supplier always completes) and its own `pricehunt.e2e.db`; `E2EConfigurationTests` guard these values. Suppliers draw from the seeded random concurrently, so the seed fixes the sequence but not which supplier gets which price: the tests check ordering, final status and which suppliers are present, never exact prices. Tests run with one worker because they share the API, its database and the random sequence. CI runs them in their own job |
+
+### 6.11 Theme
+
+- Light and dark come from one Material theme: `_theme.scss` uses `theme-type: color-scheme`, so every `--mat-sys-*` variable is a `light-dark()` value and follows the CSS `color-scheme` of `<html>`. Switching themes only changes `color-scheme`; components and overlays (dialogs, menus, autocomplete) follow without their own rules. Components use only `--mat-sys-*` colors; a color that Material does not provide goes into `_tokens.scss`.
+- `<html>` has `color-scheme: light dark`, so without a choice the browser follows `prefers-color-scheme`, live. `data-theme="light"` or `"dark"` pins it.
+- `ThemeStore` (`core/theme`, `providedIn: 'root'`, because the shell lives outside every route) resolves the theme from the saved choice, else from `SYSTEM_PREFERS_DARK` (a signal over `matchMedia`), and writes `data-theme` in an effect. `toggle()` saves the opposite of the theme shown under `pricehunt.theme` in `localStorage`. `THEME_STORAGE` guards every storage access, so blocked site data means "no saved choice" and the toggle still works for the session.
+- An inline script in `index.html` sets `data-theme` from storage before first paint, and `<meta name="color-scheme">` lets the browser paint the first frame in the right scheme, so a saved dark theme never flashes light.
 
 ---
 
@@ -673,6 +682,7 @@ The progress area (`SearchProgress`) shows "5 of 7 suppliers responded", the fai
 | 10 | URL as history state | Component state | Reload-safe and shareable |
 | 11 | `TimeProvider` everywhere | `DateTime.UtcNow`, real delays in tests | Deterministic, fast tests of timeouts |
 | 12 | Opt-in demo seeder in `Persistence` that writes entities in one transaction at startup | Replaying searches through `ISearchRecorder`; EF `UseAsyncSeeding`; `HasData` | One atomic write instead of about 250, no partial demo; `UseAsyncSeeding` also needs a sync `UseSeeding` for EF tooling and hides the step; `HasData` would put demo rows into migrations and every database |
+| 13 | Theme switch through `color-scheme` and a `data-theme` attribute on one `color-scheme` Material theme | Two compiled Material themes under a `.dark` class; `color-scheme` set from code only | One set of CSS variables, overlays follow for free, the OS default works before any script runs |
 
 ---
 

@@ -3,7 +3,7 @@
 
 html {
   height: 100%;
-  color-scheme: light;
+  @include theme.color-scheme;
   @include theme.apply;
 }
 

@@ -13,3 +13,15 @@
     )
   );
 }
+
+@mixin color-scheme {
+  color-scheme: light dark;
+
+  &[data-theme='light'] {
+    color-scheme: light;
+  }
+
+  &[data-theme='dark'] {
+    color-scheme: dark;
+  }
+}
