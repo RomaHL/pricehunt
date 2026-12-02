@@ -1,0 +1,45 @@
+@use 'tokens';
+
+:host {
+  display: block;
+}
+
+.scroll-container {
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+}
+
+.numeric {
+  text-align: end;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.route-codes {
+  display: block;
+  white-space: nowrap;
+}
+
+.secondary {
+  display: block;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
+}
+
+.row {
+  cursor: pointer;
+
+  &:hover {
+    background-color: var(--mat-sys-surface-container-high);
+  }
+
+  &:focus-visible {
+    outline: tokens.$focus-ring-width solid var(--mat-sys-primary);
+    outline-offset: -(tokens.$focus-ring-width);
+  }
+}

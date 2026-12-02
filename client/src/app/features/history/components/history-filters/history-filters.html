@@ -1,0 +1,56 @@
+<form class="form" [formGroup]="form" aria-label="History filters">
+  <mat-form-field class="field field--dates">
+    <mat-label>Dates</mat-label>
+    <mat-date-range-input formGroupName="dates" [rangePicker]="datesPicker">
+      <input matStartDate formControlName="start" placeholder="From date" />
+      <input matEndDate formControlName="end" placeholder="To date" />
+    </mat-date-range-input>
+    <mat-datepicker-toggle matIconSuffix [for]="datesPicker" />
+    <mat-date-range-picker #datesPicker />
+    <mat-hint>Date the price was received</mat-hint>
+  </mat-form-field>
+
+  <mat-form-field class="field" floatLabel="always">
+    <mat-label>Suppliers</mat-label>
+    <mat-select formControlName="supplierIds" multiple placeholder="All suppliers">
+      @for (supplier of suppliers(); track supplier.id) {
+        <mat-option [value]="supplier.id">{{ supplier.name }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+
+  <mat-form-field class="field" floatLabel="always">
+    <mat-label>From</mat-label>
+    <mat-select formControlName="fromLocation" placeholder="Any port">
+      <mat-option [value]="null">Any port</mat-option>
+      @for (port of ports(); track port.code) {
+        <mat-option [value]="port.code">{{ port.name }} ({{ port.code }})</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+
+  <mat-form-field class="field" floatLabel="always">
+    <mat-label>To</mat-label>
+    <mat-select formControlName="toLocation" placeholder="Any port">
+      <mat-option [value]="null">Any port</mat-option>
+      @for (port of ports(); track port.code) {
+        <mat-option [value]="port.code">{{ port.name }} ({{ port.code }})</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+
+  <mat-form-field class="field" floatLabel="always">
+    <mat-label>Status</mat-label>
+    <mat-select formControlName="statuses" multiple placeholder="Any status">
+      @for (status of statuses; track status) {
+        <mat-option [value]="status">{{ statusLabels[status].label }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+
+  <div class="actions">
+    <button mat-button type="button" class="button" (click)="resetRequested.emit()">
+      Reset filters
+    </button>
+  </div>
+</form>

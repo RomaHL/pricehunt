@@ -1,0 +1,81 @@
+@use 'tokens';
+@use 'mixins';
+
+:host {
+  display: block;
+}
+
+.sort {
+  width: 100%;
+}
+
+.cards {
+  display: flex;
+  flex-direction: column;
+  gap: tokens.$space-2;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  overflow: hidden;
+}
+
+.card-button {
+  @include mixins.touch-target;
+  display: grid;
+  grid-template-areas:
+    'supplier price'
+    'route price'
+    'meta meta';
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: tokens.$space-3;
+  row-gap: tokens.$space-1;
+  box-sizing: border-box;
+  width: 100%;
+  padding: tokens.$space-3 tokens.$space-4;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+
+  &:hover {
+    background-color: var(--mat-sys-surface-container-high);
+  }
+
+  &:focus-visible {
+    outline: tokens.$focus-ring-width solid var(--mat-sys-primary);
+    outline-offset: -(tokens.$focus-ring-width);
+  }
+}
+
+.supplier {
+  grid-area: supplier;
+  overflow-wrap: anywhere;
+  font: var(--mat-sys-title-small);
+}
+
+.price {
+  grid-area: price;
+  font: var(--mat-sys-title-medium);
+  white-space: nowrap;
+}
+
+.route {
+  grid-area: route;
+  overflow-wrap: anywhere;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: tokens.$space-1 tokens.$space-3;
+  grid-area: meta;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
+}

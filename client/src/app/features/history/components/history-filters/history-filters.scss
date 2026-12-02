@@ -1,0 +1,47 @@
+@use 'tokens';
+@use 'breakpoints';
+@use 'mixins';
+
+.form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  column-gap: tokens.$space-4;
+  row-gap: tokens.$space-2;
+
+  @include breakpoints.from(breakpoints.$tablet) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  @include breakpoints.from(breakpoints.$desktop) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.field {
+  width: 100%;
+}
+
+.field--dates {
+  @include breakpoints.from(breakpoints.$tablet) {
+    grid-column: span 2;
+  }
+
+  @include breakpoints.from(breakpoints.$desktop) {
+    grid-column: span 1;
+  }
+}
+
+.actions {
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  grid-column: 1 / -1;
+
+  @include breakpoints.from(breakpoints.$desktop) {
+    grid-column: auto / -1;
+  }
+}
+
+.button {
+  @include mixins.touch-target;
+}

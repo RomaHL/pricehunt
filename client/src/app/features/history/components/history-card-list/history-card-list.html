@@ -1,0 +1,46 @@
+<mat-form-field class="sort">
+  <mat-label>Sort by</mat-label>
+  <mat-select [value]="selectedSortKey()" (selectionChange)="changeSort($event)">
+    @for (option of sortOptions; track option.key) {
+      <mat-option [value]="option.key">{{ option.label }}</mat-option>
+    }
+  </mat-select>
+</mat-form-field>
+
+<ol class="cards" aria-label="Supplier responses">
+  @for (item of items(); track item.id) {
+    <li>
+      <mat-card appearance="outlined" class="card">
+        <button type="button" class="card-button" (click)="itemSelected.emit(item)">
+          <span class="supplier">{{ item.supplierName }}</span>
+          <span class="price">
+            <ph-history-price [item]="item" />
+          </span>
+          <span class="route">
+            {{ item.from.name }}<span aria-hidden="true"> → </span
+            ><span class="visually-hidden"> to </span>{{ item.to.name }}
+          </span>
+          <span class="meta">
+            <span>{{ item.receivedAt | date: 'medium' }}</span>
+            @if (item.responseTimeMs !== null) {
+              <span>
+                <span class="visually-hidden">Response time </span>
+                {{ item.responseTimeMs | seconds | number: '1.1-1' }} s
+              </span>
+            }
+          </span>
+        </button>
+      </mat-card>
+    </li>
+  }
+</ol>
+
+<mat-paginator
+  [length]="totalCount()"
+  [pageIndex]="page() - 1"
+  [pageSize]="pageSize()"
+  [pageSizeOptions]="pageSizeOptions"
+  hidePageSize
+  aria-label="History pages"
+  (page)="changePage($event)"
+/>
