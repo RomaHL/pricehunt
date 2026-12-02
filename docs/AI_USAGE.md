@@ -87,3 +87,17 @@ This project was built with Claude Code (Anthropic) as a pair programmer. The ru
 - Removed the AI usage commit from the proposed commit plan to do that step myself -> six code commits.
 
 **Verified by me:** Ran both apps and checked search, Cancel, phone widths and the network tab; found no errors. Reviewed the client code changes, but not the tests, before the commits and requested no changes.
+
+## Stage 6: Live results (2026-12-02)
+
+**AI (Claude Code):** Planned and implemented DESIGN.md 6.3, 6.5, 6.6, 6.9 and the search part of 6.8: `SearchStore` with the three stale-result guards, `sortedInsert`, `FlipListDirective` with reduced-motion support, result cards, the sticky progress area with Cancel, the supplier status strip, and a shared `StatusChip`. Wrote 35 new client tests. Checked the app in the browser (sorted results, second search, Cancel, 360px, reduced motion), updated DESIGN.md, and split the work into five commits, each checked for build, tests and lint.
+
+**Me:**
+- Set the stage scope and the required tests: the three guards, FLIP with `prefers-reduced-motion`, the progress area with Cancel, `aria-live`, cards and sticky progress on phones; tests for `sortedInsert`, stale `searchId`, counters and final status, and reset on a new search -> `sorted-insert.spec.ts`, `search-result.spec.ts`, `search.store.spec.ts`.
+- Chose to move Cancel from the form to the progress area instead of keeping two Cancel buttons -> the form lost its `running` input and `cancelRequested` output, Cancel is in `search-progress`, DESIGN.md 6.4.
+- Chose one result card that becomes a single row from 600px instead of a `mat-table` on desktop -> `result-card.scss`, DESIGN.md 6.8.
+- Asked for the component tests from DESIGN.md 6.10 in this stage, beyond my brief -> `results-list.spec.ts`, `search-progress.spec.ts`, `supplier-status-strip.spec.ts`.
+- Chose to announce every count change plus the final status, rather than only the start and the end -> the live region in `search-progress`, DESIGN.md 6.9.
+- Deferred the page jump that happens when a new search clears the results while the page is scrolled to the bottom -> left as an open item; the code is unchanged.
+
+**Verified by me:** Tested the app manually, checking everything built in this stage and the results. Read all the new code added in this stage and requested no changes.
