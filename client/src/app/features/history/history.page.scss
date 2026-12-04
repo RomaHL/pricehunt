@@ -17,9 +17,28 @@
   font: var(--mat-sys-headline-small);
 }
 
+.layout {
+  @include breakpoints.from(breakpoints.$desktop) {
+    display: grid;
+    flex: 1;
+    grid-template-columns:
+      minmax(tokens.$filters-sidebar-min-width, tokens.$filters-sidebar-width)
+      minmax(0, 1fr);
+    gap: tokens.$space-6;
+    min-height: 0;
+  }
+}
+
 .filters {
   display: block;
   margin-block-end: tokens.$space-4;
+
+  @include breakpoints.from(breakpoints.$desktop) {
+    min-height: 0;
+    margin-block-end: 0;
+    padding-block-start: tokens.$space-2;
+    overflow: hidden auto;
+  }
 }
 
 .results {
@@ -28,7 +47,6 @@
   gap: tokens.$space-2;
 
   @include breakpoints.from(breakpoints.$desktop) {
-    flex: 1;
     min-height: tokens.$scroll-area-min-height;
   }
 }
