@@ -1,0 +1,17 @@
+@if (chips().length > 0) {
+  <mat-chip-set aria-label="Active filters">
+    @for (chip of chips(); track chip.key) {
+      <mat-chip (removed)="chipRemoved.emit(chip)">
+        {{ chip.label }}
+        <button
+          matChipRemove
+          type="button"
+          class="remove"
+          [attr.aria-label]="'Remove filter ' + chip.label"
+        >
+          <mat-icon aria-hidden="true">cancel</mat-icon>
+        </button>
+      </mat-chip>
+    }
+  </mat-chip-set>
+}

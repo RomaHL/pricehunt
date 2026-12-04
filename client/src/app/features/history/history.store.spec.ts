@@ -180,6 +180,27 @@ describe('HistoryStore', () => {
     expect(lastRequest()).toMatchObject({ supplierIds: [], sortBy: 'supplier', page: 1 });
   });
 
+  it('removes one filter value, keeps the rest and goes back to the first page', async () => {
+    await harness.navigateByUrl(
+      '/history?supplierIds=bluewake&supplierIds=coralbay&fromLocation=DEHAM&page=3',
+    );
+
+    store().removeFilter({
+      kind: 'supplier',
+      key: 'supplier:coralbay',
+      label: 'Coralbay Lines',
+      id: 'coralbay',
+    });
+    await settle();
+
+    expect(url()).toBe('/history?supplierIds=bluewake&fromLocation=DEHAM');
+    expect(lastRequest()).toMatchObject({
+      supplierIds: ['bluewake'],
+      fromLocation: 'DEHAM',
+      page: 1,
+    });
+  });
+
   it('requests a new sort from the first page and keeps the filters', async () => {
     await harness.navigateByUrl('/history?supplierIds=bluewake&page=4');
 

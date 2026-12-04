@@ -87,3 +87,50 @@ test('from 960px the history rows scroll inside the table and the paginator stay
   await expect(page.getByRole('columnheader', { name: 'Date' })).toBeInViewport({ ratio: 1 });
   await expect(paginator).toBeInViewport({ ratio: 1 });
 });
+
+test('shows active filters as chips next to a filters sidebar and resets one on remove', async ({
+  page,
+}) => {
+  await page.setViewportSize(DESKTOP_VIEWPORT);
+  await page.goto(`${HISTORY_ROUTE_URL}&statuses=Failed`);
+
+  const removeButtons = page.getByRole('button', { name: /^Remove filter / });
+  await expect(removeButtons).toHaveCount(3);
+  for (const label of ['From: Hamburg (DEHAM)', 'To: Singapore (SGSIN)', 'Status: Failed']) {
+    await expect(page.getByRole('button', { name: `Remove filter ${label}` })).toBeVisible();
+  }
+
+  const filtersBox = await page.getByRole('form', { name: 'History filters' }).boundingBox();
+  const tableBox = await page.locator('ph-history-table').boundingBox();
+  if (!filtersBox || !tableBox) {
+    throw new Error('The filters or the table are not rendered');
+  }
+  expect(filtersBox.x + filtersBox.width).toBeLessThan(tableBox.x);
+
+  await page.getByRole('button', { name: 'Remove filter From: Hamburg (DEHAM)' }).click();
+
+  await expect(page).not.toHaveURL(/fromLocation=/);
+  await expect(page).toHaveURL(/toLocation=SGSIN/);
+  await expect(page.getByRole('button', { name: /^Remove filter From:/ })).toHaveCount(0);
+  await expect(page.getByRole('combobox', { name: 'From' })).toContainText('Any port');
+});
+
+test('the results do not move when the first filter chip appears', async ({ page }) => {
+  await page.setViewportSize(DESKTOP_VIEWPORT);
+  const resultsTop = async () => {
+    const box = await page.locator('ph-history-page mat-progress-bar').boundingBox();
+    if (!box) {
+      throw new Error('The results progress bar is not rendered');
+    }
+    return box.y;
+  };
+
+  await page.goto('/history');
+  await expect(page.locator('tr.row').first()).toBeVisible();
+  const withoutChips = await resultsTop();
+
+  await page.goto('/history?statuses=Succeeded');
+  await expect(page.getByRole('button', { name: 'Remove filter Status: Succeeded' })).toBeVisible();
+
+  expect(await resultsTop()).toBe(withoutChips);
+});

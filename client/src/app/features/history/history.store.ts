@@ -4,6 +4,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { EMPTY, Observable, catchError, distinctUntilChanged, map, switchMap, tap } from 'rxjs';
 import { HistoryApi, HistoryItem, HistoryPage } from '../../core/api/history.api';
 import { CLOCK } from '../../core/time/clock';
+import { FilterChip, withoutChip } from './lib/filter-chips';
 import {
   FIRST_PAGE,
   HistoryFilters,
@@ -58,7 +59,15 @@ export class HistoryStore {
   }
 
   resetFilters(): void {
-    this.applyFilters(defaultFilters(this.clock()));
+    this.applyFilters(this.defaultFilters());
+  }
+
+  removeFilter(chip: FilterChip): void {
+    this.applyFilters(withoutChip(this.queryState().filters, chip, this.defaultFilters()));
+  }
+
+  defaultFilters(): HistoryFilters {
+    return defaultFilters(this.clock());
   }
 
   sort(sort: HistorySort): void {

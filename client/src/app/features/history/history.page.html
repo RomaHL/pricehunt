@@ -39,6 +39,7 @@
         }
       </p>
     </div>
+    <ph-active-filter-chips [chips]="chips()" (chipRemoved)="store.removeFilter($event)" />
     <mat-progress-bar
       mode="indeterminate"
       class="progress"
