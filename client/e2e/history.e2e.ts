@@ -92,11 +92,11 @@ test('shows active filters as chips next to a filters sidebar and resets one on 
   page,
 }) => {
   await page.setViewportSize(DESKTOP_VIEWPORT);
-  await page.goto(`${HISTORY_ROUTE_URL}&statuses=Failed`);
+  await page.goto(`${HISTORY_ROUTE_URL}&statuses=Succeeded`);
 
   const removeButtons = page.getByRole('button', { name: /^Remove filter / });
   await expect(removeButtons).toHaveCount(3);
-  for (const label of ['From: Hamburg (DEHAM)', 'To: Singapore (SGSIN)', 'Status: Failed']) {
+  for (const label of ['From: Hamburg (DEHAM)', 'To: Singapore (SGSIN)', 'Status: Succeeded']) {
     await expect(page.getByRole('button', { name: `Remove filter ${label}` })).toBeVisible();
   }
 
