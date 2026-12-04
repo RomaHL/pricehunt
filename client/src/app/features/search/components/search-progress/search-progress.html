@@ -23,7 +23,7 @@
       </button>
     }
   </div>
-  <mat-progress-bar [mode]="barMode()" [value]="percent()" aria-label="Suppliers responded" />
+  <mat-progress-bar [mode]="barMode()" [value]="percent()" aria-label="Search progress" />
   @if (errorMessage(); as message) {
     <p class="error" role="alert">{{ message }}</p>
   }

@@ -33,9 +33,12 @@ export class SearchProgress {
     const status = this.status();
     return isFinal(status) ? FINAL_STATUS[status] : null;
   });
-  protected readonly percent = computed(() =>
-    this.totalCount() > 0 ? (this.respondedCount() / this.totalCount()) * PERCENT : 0,
-  );
+  protected readonly percent = computed(() => {
+    if (this.finalStatus()) {
+      return PERCENT;
+    }
+    return this.totalCount() > 0 ? (this.respondedCount() / this.totalCount()) * PERCENT : 0;
+  });
   protected readonly barMode = computed(() =>
     this.running() && !this.started() ? 'indeterminate' : 'determinate',
   );

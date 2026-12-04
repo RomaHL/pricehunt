@@ -49,6 +49,18 @@ describe('SearchProgress', () => {
     expect(chipText()).toBeNull();
   });
 
+  it.each<SearchStatus>(['completed', 'timedOut', 'cancelled', 'error'])(
+    'fills the bar once the search is %s, even if suppliers did not respond',
+    async (status) => {
+      await setInputs({ status, started: true, respondedCount: 4, totalCount: 7, failedCount: 1 });
+      const bar = await loader.getHarness(MatProgressBarHarness);
+
+      expect(await bar.getMode()).toBe('determinate');
+      expect(await bar.getValue()).toBe(100);
+      expect(liveText()).toContain('4 of 7 suppliers responded, 1 failed');
+    },
+  );
+
   it.each<[SearchStatus, string, string]>([
     ['completed', 'Completed', 'Search completed. 7 of 7 suppliers responded'],
     ['timedOut', 'Timed out', 'Search timed out. 7 of 7 suppliers responded'],
