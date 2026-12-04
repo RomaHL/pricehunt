@@ -173,3 +173,20 @@ This project was built with Claude Code (Anthropic) as a pair programmer. The ru
 - Approved the plan and the four-commit plan without changes.
 
 **Verified by me:** Tested everything from this stage manually and found no problems; requested no changes.
+
+## Stage 10d: UI/UX refinements (2026-12-04)
+
+**AI (Claude Code):** Proposed a plan for each request and implemented it after approval. It found that the CDK backdrop is a fixed black scrim and added a `light-dark()` `$overlay-backdrop` token. It made the History page fill the viewport from 960px with a sticky table header, and found and fixed visually hidden row text that was stretching the page. It switched all form fields to the outline appearance, then saw this added about 107 kB to the initial bundle and moved the default into `core/forms`, provided by the two feature routes. It measured the 12/24 px icon gap in the phone navigation links and fixed it with `mat.button-overrides`. The search progress bar now fills on every final status, and its label became "Search progress" so a screen reader no longer hears "Suppliers responded, 100%" next to "6 of 7". It replaced the supplier checkbox list with a multi-select that has a "Select all" option. Material shows the error state only for a bound control, so the select got its own control next to the clean `supplierIds`. It added `SearchDraftStore` so the form and the results share one lifetime. It moved the History filters into a sidebar and added `filter-chips.ts` and `ActiveFilterChips` with 44 px remove targets. Along the way it fixed a clipped label, a hint overlapping the next label and a 4 px sidebar scrollbar. Each step has unit or component tests and a Playwright test, each checked to fail without the change. It updated DESIGN.md 6.2, 6.4, 6.5, 6.7, 6.8, 6.10 and 6.11, and split the work into nine commits that each build and pass tests and lint.
+
+**Me:**
+- Done: a lighter backdrop behind dialogs in the dark theme, where it was barely visible -> `$overlay-backdrop` (`642dc1e`).
+- Done: transparent inputs with a border all around and a floating label -> outline form fields (`d0f7ad5`).
+- Done: the History table takes only the rest of the page height, scrolls inside, and keeps the pagination always visible at the bottom -> `8005b86`.
+- Reported that the Search and History icons in the phone toolbar were off-center, with extra space on the right -> `950ec50`.
+- Done: the search progress bar fills to the end even when suppliers failed or did not respond, because the text and chips already show that -> `259056d`.
+- Done: the supplier list became a multi-select on one row with the dates. Chose the multi-select over chips, and a "Select all" option over dropping the Select all / Select none buttons -> `1be37db`.
+- Done: the search filters are kept after visiting History and coming back, instead of clearing the results -> `c830771`.
+- Done: the History filters moved into a left sidebar at 25-30% of the width, with removable chips above the table for every non-default filter, each resetting its filter to the default when removed -> `877d010`, `ad97bde`.
+- Reported that the table jumped when the first chip appeared and suggested reserving empty space for the chips -> `$chip-row-min-height` (`ad97bde`).
+- Widened `$content-max-width` from 1200px to 1440px myself -> committed in `877d010`.
+- Approved every plan without changes and held all commits until the stage was finished.
