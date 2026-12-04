@@ -82,6 +82,11 @@
   padding-block: tokens.$space-4;
 }
 
+.reference-error {
+  padding-block: 0;
+  margin-block-end: tokens.$space-4;
+}
+
 .message--error {
   color: var(--mat-sys-error);
 }

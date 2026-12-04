@@ -16,9 +16,7 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { ActivatedRoute } from '@angular/router';
 import { map } from 'rxjs';
 import { HistoryItem } from '../../core/api/history.api';
-import { LocationsApi } from '../../core/api/locations.api';
-import { orEmptyList } from '../../core/api/or-empty-list';
-import { SuppliersApi } from '../../core/api/suppliers.api';
+import { REFERENCE_DATA_ERROR_MESSAGE, injectReferenceData } from '../../core/api/reference-data';
 import { COMPACT_MEDIA_QUERY, PHONE_MEDIA_QUERY } from '../../core/layout/breakpoints';
 import { parseIsoDate } from '../../core/time/local-date';
 import { ActiveFilterChips } from './components/active-filter-chips/active-filter-chips';
@@ -57,17 +55,13 @@ export class HistoryPage {
   private readonly breakpoints = inject(BreakpointObserver);
 
   protected readonly parseDay = parseIsoDate;
-  protected readonly locations = toSignal(orEmptyList(inject(LocationsApi).getAll(), 'locations'), {
-    initialValue: [],
-  });
-  protected readonly suppliers = toSignal(orEmptyList(inject(SuppliersApi).getAll(), 'suppliers'), {
-    initialValue: [],
-  });
+  protected readonly reference = injectReferenceData();
+  protected readonly referenceErrorMessage = REFERENCE_DATA_ERROR_MESSAGE;
   private readonly locale = inject(LOCALE_ID);
   protected readonly chips = computed(() =>
     filterChips(this.store.query().filters, this.store.defaultFilters(), {
-      suppliers: this.suppliers(),
-      ports: this.locations(),
+      suppliers: this.reference.suppliers(),
+      ports: this.reference.ports(),
       locale: this.locale,
     }),
   );

@@ -1,8 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { LocationsApi } from '../../core/api/locations.api';
-import { orEmptyList } from '../../core/api/or-empty-list';
-import { SuppliersApi } from '../../core/api/suppliers.api';
+import { REFERENCE_DATA_ERROR_MESSAGE, injectReferenceData } from '../../core/api/reference-data';
 import { ResultsList } from './components/results-list/results-list';
 import { SearchForm } from './components/search-form/search-form';
 import { SearchProgress } from './components/search-progress/search-progress';
@@ -21,10 +18,6 @@ export class SearchPage {
   protected readonly store = inject(SearchStore);
   protected readonly draftStore = inject(SearchDraftStore);
 
-  protected readonly locations = toSignal(orEmptyList(inject(LocationsApi).getAll(), 'locations'), {
-    initialValue: [],
-  });
-  protected readonly suppliers = toSignal(orEmptyList(inject(SuppliersApi).getAll(), 'suppliers'), {
-    initialValue: [],
-  });
+  protected readonly reference = injectReferenceData();
+  protected readonly referenceErrorMessage = REFERENCE_DATA_ERROR_MESSAGE;
 }

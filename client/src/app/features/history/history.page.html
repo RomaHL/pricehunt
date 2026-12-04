@@ -1,12 +1,15 @@
 <h1 class="title">History</h1>
+@if (reference.failed()) {
+  <p class="message message--error reference-error" role="alert">{{ referenceErrorMessage }}</p>
+}
 
 @let query = store.query();
 
 <ng-template #filters>
   <ph-history-filters
     [filters]="query.filters"
-    [suppliers]="suppliers()"
-    [ports]="locations()"
+    [suppliers]="reference.suppliers()"
+    [ports]="reference.ports()"
     (filtersChange)="store.applyFilters($event)"
     (resetRequested)="store.resetFilters()"
   />

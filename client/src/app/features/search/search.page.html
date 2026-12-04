@@ -1,7 +1,10 @@
 <h1 class="title">Search</h1>
+@if (reference.failed()) {
+  <p class="message message--error" role="alert">{{ referenceErrorMessage }}</p>
+}
 <ph-search-form
-  [locations]="locations()"
-  [suppliers]="suppliers()"
+  [locations]="reference.ports()"
+  [suppliers]="reference.suppliers()"
   [draft]="draftStore.draft()"
   (draftChange)="draftStore.save($event)"
   (searchRequested)="store.search($event)"

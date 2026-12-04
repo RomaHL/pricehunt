@@ -10,6 +10,11 @@
   font: var(--mat-sys-headline-small);
 }
 
+.message--error {
+  margin: 0 0 tokens.$space-4;
+  color: var(--mat-sys-error);
+}
+
 .progress {
   @include mixins.sticky-below-toolbar;
   display: block;
