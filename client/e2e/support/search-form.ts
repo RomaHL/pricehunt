@@ -25,7 +25,7 @@ export function progress(page: Page): Locator {
 }
 
 export function finalStatusChip(page: Page): Locator {
-  return page.getByRole('region', { name: 'Search progress' }).locator('ph-status-chip');
+  return page.getByRole('region', { name: 'Search status' }).locator('ph-status-chip');
 }
 
 export async function waitForFinalStatus(page: Page, status: string | RegExp): Promise<void> {

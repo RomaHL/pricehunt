@@ -39,6 +39,15 @@ describe('SearchProgress', () => {
     expect(await bar.getMode()).toBe('indeterminate');
   });
 
+  it('names the status region and the progress bar differently', () => {
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(element.querySelector('section')?.getAttribute('aria-label')).toBe('Search status');
+    expect(element.querySelector('mat-progress-bar')?.getAttribute('aria-label')).toBe(
+      'Search progress',
+    );
+  });
+
   it('announces how many suppliers responded and how many failed', async () => {
     await setInputs({ started: true, respondedCount: 5, totalCount: 7, failedCount: 1 });
     const bar = await loader.getHarness(MatProgressBarHarness);
