@@ -83,6 +83,15 @@ describe('HistoryCardList', () => {
     expect(selected.map((card) => card.id)).toEqual([2]);
   });
 
+  it('shows the route codes the route sort orders by, with the port names', () => {
+    const route = (fixture.nativeElement as HTMLElement).querySelector('.route');
+
+    expect(route?.querySelector('.route-codes')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      'NLRTM → to CNSHA',
+    );
+    expect(route?.querySelector('.route-names')?.textContent?.trim()).toBe('Rotterdam – Shanghai');
+  });
+
   describe('on a new page', () => {
     let top: HTMLElement;
     let scrollIntoView: ReturnType<typeof vi.fn<(options?: ScrollIntoViewOptions) => void>>;

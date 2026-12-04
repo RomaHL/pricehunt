@@ -17,8 +17,11 @@
             <ph-history-price [item]="item" />
           </span>
           <span class="route">
-            {{ item.from.name }}<span aria-hidden="true"> → </span
-            ><span class="visually-hidden"> to </span>{{ item.to.name }}
+            <span class="route-codes">
+              {{ item.from.code }}<span aria-hidden="true"> → </span
+              ><span class="visually-hidden"> to </span>{{ item.to.code }}
+            </span>
+            <span class="route-names">{{ item.from.name }} – {{ item.to.name }}</span>
           </span>
           <span class="meta">
             <span>{{ item.receivedAt | date: 'medium' }}</span>

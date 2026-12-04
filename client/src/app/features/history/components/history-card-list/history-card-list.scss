@@ -71,6 +71,16 @@
   overflow-wrap: anywhere;
 }
 
+.route-codes,
+.route-names {
+  display: block;
+}
+
+.route-names {
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
+}
+
 .meta {
   display: flex;
   flex-wrap: wrap;
