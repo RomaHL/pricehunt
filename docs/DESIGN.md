@@ -244,10 +244,10 @@ sequenceDiagram
 
 1. `SearchEndReason` owns the token tree. It creates `deadlineCts = new CancellationTokenSource(options.Timeout, timeProvider)` and a session token source, and registers a callback on `requestAborted` (Cancelled) and on the deadline (TimedOut).
 2. Each callback first tries to store its status with `Interlocked.CompareExchange` and, only if it wins, cancels the session token. The first one to fire wins, so the status is deterministic even when both fire at almost the same moment, and any code woken by the session token always sees a decided status. A plain `CreateLinkedTokenSource` plus separate callbacks would not guarantee this, because the order in which callbacks on the same token run is not documented. `Completed` goes through the same compare-exchange but does not cancel anything.
-3. For every selected supplier a task runs `GetQuoteAsync(sessionToken)` inside its own `try/catch` and writes exactly one `SupplierOutcome` (`Succeeded` or `Failed`) to an unbounded channel (`SingleReader = true`). Cancellation of the supplier is not an outcome; it simply ends the task. An `OperationCanceledException` that the supplier throws on its own while the session token is not cancelled counts as `Failed`. A failure never escapes the task, which is what isolates suppliers from each other.
-4. When all supplier tasks finish, the writer is completed. The session loop reads outcomes until the channel completes (Completed) or the session token fires (TimedOut or Cancelled). An outcome read after the status is decided is dropped.
-5. For each outcome the session first publishes the event, then persists it. Streaming latency is never blocked by the database. A persistence error is logged and does not break the stream.
-6. In `finally` the session cancels the session token, publishes `search-ended` (always, even when the client is gone; nobody reads it then) and completes the output channel, waits for the supplier tasks and completes the search with the final status and the list of suppliers without an outcome (`NoResponse`). The wait for the supplier tasks is bounded by `Search:CancellationGracePeriod` (default 1 s), started before `search-ended` is published: a supplier that ignores its token (a real integration might) is logged as a warning and recorded as `NoResponse`, and it can no longer keep the response open or the search `Running`. Every recorder call uses its own token with `Search:PersistenceTimeout`, never `RequestAborted`, otherwise a cancelled search could not be saved as `Cancelled`.
+3. For every selected supplier a task runs `GetQuoteAsync(sessionToken)` inside its own `try/catch` and writes exactly one `SupplierOutcome` (`Succeeded` or `Failed`) to an unbounded channel (`SingleReader = true`). Cancellation of the supplier is not an outcome; it simply ends the task. An `OperationCanceledException` that the supplier throws on its own while the session token is not cancelled counts as `Failed`, and so does a supplier that returns no quote. A failure never escapes the task, which is what isolates suppliers from each other.
+4. When all supplier tasks finish, the writer is completed. The session loop reads outcomes until the channel completes or the session token fires (TimedOut or Cancelled). The outcome that makes every selected supplier answered decides `Completed` right away, before it is published. An outcome read after the status is decided is dropped.
+5. For each outcome the session publishes the event and hands the outcome to a second unbounded channel. One saving task, started after `StartAsync` because outcome rows reference the search row, writes them in order. The read loop never awaits the database, so a slow write delays neither the next event nor the `Completed` decision. A persistence error is logged and does not break the stream.
+6. In `finally` the session cancels the session token, publishes `search-ended` (always, even when the client is gone; nobody reads it then) and completes the output channel, waits for the supplier tasks and completes the search with the final status and the list of suppliers without an outcome (`NoResponse`). The wait for the supplier tasks is bounded by `Search:CancellationGracePeriod` (default 1 s), started before `search-ended` is published: a supplier that ignores its token (a real integration might) is logged as a warning and recorded as `NoResponse`, and it can no longer keep the response open or the search `Running`. The saving task is then drained, so `CompleteAsync` runs after every outcome row is written. Every recorder call uses its own token with `Search:PersistenceTimeout`, never `RequestAborted`, otherwise a cancelled search could not be saved as `Cancelled`.
 
 **Why the session produces into an output channel instead of being an `async` iterator itself.** C# does not allow `yield return` inside a `try` block that has a `catch`, and the session needs `catch (OperationCanceledException)` around its read loop. The session therefore runs as a task that writes `SearchEvent`s into an output channel; the endpoint returns `outputChannel.Reader.ReadAllAsync()` wrapped in an iterator whose `finally` awaits the session task. This also means the session finishes its bookkeeping even when nobody reads anymore.
 
@@ -257,7 +257,7 @@ sequenceDiagram
 
 | Final status | Condition |
 | --- | --- |
-| `Completed` | Every selected supplier produced an outcome (success or failure) before the deadline |
+| `Completed` | Every selected supplier produced an outcome (success or failure) before the deadline, however long saving those outcomes takes |
 | `TimedOut` | The 6 s deadline fired first. Results collected so far stay valid |
 | `Cancelled` | The client disconnected first (abort, new search, closed tab) |
 
@@ -373,7 +373,7 @@ Type decisions:
 - **`SupplierName` is a snapshot.** Suppliers come from configuration and may be renamed; history must show what the user saw.
 - **`NoResponse` rows** use the search end time as `ReceivedAtUtc` and have no price or response time. History stays complete: every selected supplier has exactly one row per search.
 
-Concurrency: `ISearchRecorder` is implemented by `EfSearchRecorder`, which uses `IDbContextFactory<PriceHuntDbContext>` and creates one short-lived context per operation. Only the session loop calls the recorder, so a `DbContext` is never shared between threads.
+Concurrency: `ISearchRecorder` is implemented by `EfSearchRecorder`, which uses `IDbContextFactory<PriceHuntDbContext>` and creates one short-lived context per operation. A session calls the recorder one call at a time (`StartAsync`, then the saving task's `RecordOutcomeAsync` calls, then `CompleteAsync`), and every call has its own context, so a `DbContext` is never shared between threads.
 
 Lifetimes: `SearchSessionFactory`, and therefore the recorder, is a singleton, and a session finishes its bookkeeping after the request may already be gone (Cancelled). A scoped `DbContext` would be a captive dependency shared by every running search, or already disposed by the time `CompleteAsync` runs. The factory (singleton) hands out a fresh context per call instead; the context is created, used for one `SaveChangesAsync` and disposed within that call.
 
@@ -493,7 +493,7 @@ Rules:
 
 | Level | Tool | What it covers |
 | --- | --- | --- |
-| Unit | xUnit + `FakeTimeProvider` + fake suppliers | Session: arrival order, isolation of failures, deadline gives `TimedOut`, client cancel gives `Cancelled` and cancels supplier tokens, all answered gives `Completed`, `NoResponse` rows |
+| Unit | xUnit + `FakeTimeProvider` + fake suppliers | Session: arrival order, isolation of failures (including a supplier that returns no quote), deadline gives `TimedOut`, client cancel gives `Cancelled` and cancels supplier tokens, all answered gives `Completed` even while saving is slow, a slow write does not delay the next event, `NoResponse` rows |
 | Unit | xUnit | `SimulatedSupplier` behaviours with a seeded random source, request validator, a supplier that ignores cancellation |
 | Contract | xUnit + `WebApplicationFactory` | The shipped `appsettings.json`: 7 suppliers, one `Flaky` at 0.3, one `Silent`, 500-5000 ms delays, 6 s timeout |
 | E2E contract | xUnit + `WebApplicationFactory` with `UseEnvironment("E2E")` | `appsettings.E2E.json`: fixed seed, slowest answer shorter than the timeout, timeout shorter than the shipped one, the shipped suppliers |
@@ -684,7 +684,7 @@ The progress area (`SearchProgress`) shows "5 of 7 suppliers responded", the fai
 | 2 | `Channel` fan-in with a single reader | `Task.WhenAny` loop, `Parallel.ForEachAsync` | Arrival order, isolation, one database writer, clean completion |
 | 3 | One session token fed by `RequestAborted` + deadline | Separate timers per supplier | One cancellation tree reaches every supplier call |
 | 4 | First-wins end reason tracker that cancels the session token only after deciding | Checking tokens after the fact; `CreateLinkedTokenSource` beside separate callbacks | Deterministic status when timeout and disconnect race; the loop never sees an undecided status |
-| 5 | Publish then persist | Persist then publish | Streaming latency is the user-facing priority; persistence errors are logged |
+| 5 | Publish, then persist from a separate saving task | Persist then publish; persist inside the read loop | Streaming latency and the final status must not depend on the database; persistence errors are logged |
 | 6 | Money in cents, UTC `DateTime` | `decimal`, `DateTimeOffset` | SQLite provider cannot order those types |
 | 7 | Vertical slices in one API project | Clean Architecture with 4 projects | Same boundaries, less ceremony for this size |
 | 8 | Config-driven simulated suppliers | One class per supplier | Adding or tuning a supplier is a config change |

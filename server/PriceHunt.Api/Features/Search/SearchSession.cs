@@ -58,8 +58,11 @@ internal sealed partial class SearchSession
         using var endReason = new SearchEndReason(_options.Timeout, _timeProvider, requestAborted);
         var startTimestamp = _timeProvider.GetTimestamp();
         var outcomes = Channel.CreateUnbounded<SupplierOutcome>(new UnboundedChannelOptions { SingleReader = true });
+        var unsaved = Channel.CreateUnbounded<SupplierOutcome>(
+            new UnboundedChannelOptions { SingleReader = true, SingleWriter = true });
         var tally = new OutcomeTally();
         var fanOut = Task.CompletedTask;
+        var saving = Task.CompletedTask;
 
         try
         {
@@ -70,8 +73,9 @@ internal sealed partial class SearchSession
             Publish(new SearchStartedEvent(Id, startedAt, (long)_options.Timeout.TotalMilliseconds, suppliers));
             LogStarted(_logger, _search.Quote.FromLocation, _search.Quote.ToLocation, suppliers.Count);
 
+            saving = SaveOutcomesAsync(unsaved.Reader);
             fanOut = FanOutAsync(outcomes.Writer, endReason.Token);
-            await ReadOutcomesAsync(outcomes.Reader, endReason, tally);
+            await ReadOutcomesAsync(outcomes.Reader, unsaved.Writer, endReason, tally);
         }
         catch (OperationCanceledException) when (endReason.Token.IsCancellationRequested)
         {
@@ -79,12 +83,25 @@ internal sealed partial class SearchSession
         finally
         {
             endReason.Stop();
-            await FinishAsync(endReason.Status, tally, startTimestamp, fanOut);
+            unsaved.Writer.TryComplete();
+            await FinishAsync(endReason.Status, tally, startTimestamp, fanOut, saving);
+        }
+    }
+
+    // Saving runs beside the read loop so a slow database delays neither the next event nor the
+    // decision that every supplier answered. It starts after StartAsync because outcome rows
+    // reference the search row.
+    private async Task SaveOutcomesAsync(ChannelReader<SupplierOutcome> unsaved)
+    {
+        await foreach (var outcome in unsaved.ReadAllAsync())
+        {
+            await RecordAsync(token => _recorder.RecordOutcomeAsync(Id, outcome, token));
         }
     }
 
     private async Task ReadOutcomesAsync(
         ChannelReader<SupplierOutcome> reader,
+        ChannelWriter<SupplierOutcome> unsaved,
         SearchEndReason endReason,
         OutcomeTally tally)
     {
@@ -98,16 +115,24 @@ internal sealed partial class SearchSession
                 }
 
                 tally.Add(outcome);
+                if (tally.Answered.Count == _search.Suppliers.Count)
+                {
+                    endReason.TryComplete();
+                }
+
                 Publish(ToEvent(outcome));
                 LogOutcome(_logger, outcome.Supplier.Id, outcome.Status, outcome.ResponseTimeMs);
-                await RecordAsync(token => _recorder.RecordOutcomeAsync(Id, outcome, token));
+                unsaved.TryWrite(outcome);
             }
         }
-
-        endReason.TryComplete();
     }
 
-    private async Task FinishAsync(SearchStatus status, OutcomeTally tally, long startTimestamp, Task fanOut)
+    private async Task FinishAsync(
+        SearchStatus status,
+        OutcomeTally tally,
+        long startTimestamp,
+        Task fanOut,
+        Task saving)
     {
         var noResponse = _search.Suppliers
             .Where(supplier => !tally.Answered.Contains(supplier.Id))
@@ -129,6 +154,7 @@ internal sealed partial class SearchSession
         LogEnded(_logger, status, (long)duration.TotalMilliseconds);
 
         await WaitForSuppliersAsync(suppliersStopped);
+        await saving;
         var completedAt = _timeProvider.GetUtcNow();
         await RecordAsync(token => _recorder.CompleteAsync(new SearchCompletion(Id, status, completedAt, noResponse), token));
     }

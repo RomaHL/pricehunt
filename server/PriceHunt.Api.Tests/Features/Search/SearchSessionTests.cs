@@ -149,22 +149,48 @@ public sealed class SearchSessionTests
     [Fact]
     public async Task Outcome_arriving_after_the_deadline_is_dropped_and_recorded_as_no_response()
     {
+        var recorder = new RecordingSearchRecorder();
+        var late = new SupplierIgnoringCancellation("late");
+        var session = Start([_alpha, late], recorder);
+        await NextAsync<SearchStartedEvent>(session);
+
+        _alpha.Respond(100m);
+        await NextAsync<QuoteEvent>(session);
+        _time.Advance(_options.Timeout);
+        var ended = await NextAsync<SearchEndedEvent>(session);
+        late.Release();
+        var rest = await ReadToEndAsync(session);
+        await session.Completion.WaitAsync(EventWaitLimit, TestContext.Current.CancellationToken);
+
+        Assert.Equal(SearchStatus.TimedOut, ended.Status);
+        Assert.Empty(rest);
+        Assert.Equal("alpha", Assert.Single(recorder.Outcomes).Supplier.Id);
+        Assert.Equal("late", Assert.Single(recorder.Completion!.NoResponse).Id);
+    }
+
+    [Fact]
+    public async Task Slow_saving_neither_delays_the_next_price_nor_turns_a_completed_search_into_timed_out()
+    {
         var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var recorder = new RecordingSearchRecorder { OutcomeGate = gate };
         var session = Start([_alpha, _beta], recorder);
         await NextAsync<SearchStartedEvent>(session);
 
         _alpha.Respond(100m);
+        await NextAsync<QuoteEvent>(session);
         await recorder.FirstOutcomeEntered.Task.WaitAsync(EventWaitLimit, TestContext.Current.CancellationToken);
         _beta.Respond(200m);
+        var second = await NextAsync<QuoteEvent>(session);
         _time.Advance(_options.Timeout);
         gate.SetResult();
-        var events = await ReadToEndAsync(session);
-        await session.Completion;
+        var ended = await NextAsync<SearchEndedEvent>(session);
+        await session.Completion.WaitAsync(EventWaitLimit, TestContext.Current.CancellationToken);
 
-        Assert.Equal(["alpha"], events.OfType<QuoteEvent>().Select(quote => quote.SupplierId));
-        Assert.Equal(SearchStatus.TimedOut, Ended(events).Status);
-        Assert.Equal("beta", Assert.Single(recorder.Completion!.NoResponse).Id);
+        Assert.Equal("beta", second.SupplierId);
+        Assert.Equal(SearchStatus.Completed, ended.Status);
+        Assert.Equal(["alpha", "beta"], recorder.Outcomes.Select(outcome => outcome.Supplier.Id));
+        Assert.Equal(SearchStatus.Completed, recorder.Completion?.Status);
+        Assert.Empty(recorder.Completion!.NoResponse);
     }
 
     [Fact]
