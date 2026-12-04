@@ -50,7 +50,7 @@
   align-items: center;
   gap: tokens.$space-1 tokens.$space-3;
   padding-block: tokens.$space-2;
-  border-block-end: 1px solid var(--mat-sys-outline-variant);
+  border-block-end: tokens.$divider-width solid var(--mat-sys-outline-variant);
 }
 
 .supplier {

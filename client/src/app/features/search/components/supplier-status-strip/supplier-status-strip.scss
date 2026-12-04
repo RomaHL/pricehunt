@@ -17,7 +17,7 @@
   align-items: center;
   gap: tokens.$space-1;
   padding: tokens.$space-1 tokens.$space-3;
-  border: 1px solid var(--mat-sys-outline-variant);
+  border: tokens.$divider-width solid var(--mat-sys-outline-variant);
   border-radius: tokens.$radius-lg;
   color: var(--mat-sys-on-surface-variant);
   font: var(--mat-sys-label-medium);
