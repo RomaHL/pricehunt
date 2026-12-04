@@ -157,16 +157,16 @@ Rules:
 ### 5.2 Suppliers
 
 ```csharp
-public interface ISupplier
+internal interface ISupplier
 {
     string Id { get; }
     string Name { get; }
     Task<SupplierQuote> GetQuoteAsync(SupplierQuoteRequest request, CancellationToken cancellationToken);
 }
 
-public sealed record SupplierQuote(decimal Price, string Currency);
+internal sealed record SupplierQuote(decimal Price, string Currency);
 
-public sealed record SupplierQuoteRequest(string FromLocation, string ToLocation, DateOnly FromDate, DateOnly ToDate);
+internal sealed record SupplierQuoteRequest(string FromLocation, string ToLocation, DateOnly FromDate, DateOnly ToDate);
 ```
 
 The simulation is configuration driven. One `SimulatedSupplier` class implements all behaviours:
@@ -654,7 +654,7 @@ The progress area (`SearchProgress`, a region named "Search status") shows "5 of
 | Unit | `SseParser` (split frames, multiple frames, comments), `sortedInsert`, `injectReferenceData` (loaded lists, one failed list), history filter chips (labels, defaults, removal back to the default), supplier select value and summary (Select all on, off and after single toggles), `theme.ts` (parse and resolve), theme tokens (blocked storage, system scheme changes), `history-query-params` (both ways, defaults, invalid values, local-midnight instants), history API params, local dates, `FlipListDirective` (moved rows slide from their old offset, new rows fade in, nothing moves with reduced motion) |
 | Page | Search and history pages: the reference data alert appears only when ports or suppliers failed to load |
 | Store | Search: stale `searchId` events ignored, counters, final status, reset on new search. Search draft: empty start, last saved value. Theme: system default, saved choice wins, toggle saves, blocked storage still toggles, `data-theme` written. History (`RouterTestingHarness`): requests on URL, filter, sort and page changes, removing one filter chip, stale responses dropped, past-the-end page, errors, no requests after leaving |
-| Component | Shell theme toggle (`aria-pressed`, icon); results render in order and reuse their rows, final chip and announcement, full progress bar on every final status, Cancel, supplier strip text; history table sort and page events, keyboard selection, status chips and the first row on a new page or order; history card list sort, paging, selection and scrolling back to its top on a new page; search form validation, request, Select all and the supplier summary, restoring a draft and emitting changes; history filters debounce and URL following; active filter chips (labels, remove button names, removal); search details dialog states |
+| Component | Shell theme toggle (`aria-pressed`, icon); results render in order and reuse their rows, final chip and announcement, separate names for the status region and the progress bar, full progress bar on every final status, Cancel, supplier strip text; history table sort and page events, keyboard selection, status chips and the first row on a new page or order; history card list sort, paging, selection and scrolling back to its top on a new page; search form validation, request, Select all and the supplier summary, restoring a draft and emitting changes; history filters debounce and URL following; active filter chips (labels, remove button names, removal); search details dialog states |
 | E2E (Playwright, `client/e2e`) | A live search shows results sorted by price and ends with the final status chip; a second search started after the first results arrived, with the supplier select cleared through Select all and two suppliers ticked, shows only those two suppliers; the form values and the results are still there after going to History and back through the toolbar; the history page shows the search (filtered by its route) and sorts it by price with status chips last; from 960px the history page itself does not scroll, the table rows do, and the paginator stays in view; the filters sit left of the table, active filters show as chips and removing one drops it from the URL and the form; the results stay in place when the first chip appears; at 360px the navigation links are 44px wide with the icon centered; at 360px and 768px no screen scrolls sideways (search results, history, the filters panel on phones, the details dialog); the theme follows the system, a toggled theme survives a reload and is applied by `index.html` before the app starts; axe (`@axe-core/playwright`, `color-contrast` rule) finds no contrast violations on the search form with errors, search results, history and the details dialog, in the light and in the dark theme. `npm run e2e` starts the API with the `e2e` launch profile (`ASPNETCORE_ENVIRONMENT=E2E`, port 5180) and `ng serve --configuration e2e` (port 4300, proxy to 5180) if they are not running (`webServer` with `reuseExistingServer`), so running dev apps on 5080/4200 never stand in for them. `appsettings.E2E.json` sets a fixed `Suppliers:Seed`, 100-1500 ms delays, a 3 s timeout (longer than the slowest answer, so a search without the silent supplier always completes) and its own `pricehunt.e2e.db`; `E2EConfigurationTests` guard these values. Suppliers draw from the seeded random concurrently, so the seed fixes the sequence but not which supplier gets which price: the tests check ordering, final status and which suppliers are present, never exact prices. Tests run with one worker because they share the API, its database and the random sequence. CI runs them in their own job |
 
 ### 6.11 Theme
