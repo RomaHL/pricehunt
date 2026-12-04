@@ -2,6 +2,9 @@ using System.Net;
 using System.Net.ServerSentEvents;
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using PriceHunt.Api.Suppliers;
 using PriceHunt.Api.Tests.Common;
 
 namespace PriceHunt.Api.Tests.Features.Search;
@@ -10,6 +13,7 @@ public sealed class SearchEndpointTests : IDisposable
 {
     private static readonly Uri SearchUri = new("/api/search", UriKind.Relative);
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+    private static readonly TimeSpan EventWaitLimit = TimeSpan.FromSeconds(10);
 
     private readonly PriceHuntApiFactory _rootFactory = new();
     private readonly WebApplicationFactory<Program> _factory;
@@ -58,6 +62,47 @@ public sealed class SearchEndpointTests : IDisposable
     }
 
     [Fact]
+    public async Task A_quote_reaches_the_client_while_another_supplier_is_still_pending()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var fast = new ControllableSupplier("fast");
+        var slow = new ControllableSupplier("slow");
+        using var factory = _rootFactory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            services.AddSingleton<ISupplier>(fast);
+            services.AddSingleton<ISupplier>(slow);
+        }));
+        using var client = factory.CreateClient();
+        using var request = new HttpRequestMessage(HttpMethod.Post, SearchUri)
+        {
+            Content = JsonContent.Create(
+                new SearchBody("NLRTM", "CNSHA", "2026-12-10", "2026-12-20", ["fast", "slow"]),
+                options: Json),
+        };
+
+        using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+        var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+        await using var events = SseParser.Create(stream).EnumerateAsync(cancellationToken).GetAsyncEnumerator(cancellationToken);
+        var started = await NextEventTypeAsync(events);
+        fast.Respond(100m);
+        var first = await NextEventTypeAsync(events);
+        var firstSupplier = JsonElement.Parse(events.Current.Data).GetProperty("supplierId").GetString();
+        var slowStillRunning = !slow.ReceivedToken.IsCancellationRequested;
+        slow.Respond(200m);
+        var rest = new List<string>();
+        while (await events.MoveNextAsync())
+        {
+            rest.Add(events.Current.EventType);
+        }
+
+        Assert.Equal("search-started", started);
+        Assert.Equal("quote", first);
+        Assert.Equal("fast", firstSupplier);
+        Assert.True(slowStillRunning);
+        Assert.Equal(["quote", "search-ended"], rest);
+    }
+
+    [Fact]
     public async Task Invalid_request_returns_validation_problem_before_streaming()
     {
         using var client = _factory.CreateClient();
@@ -74,6 +119,12 @@ public sealed class SearchEndpointTests : IDisposable
     }
 
     public void Dispose() => _rootFactory.Dispose();
+
+    private static async Task<string> NextEventTypeAsync(IAsyncEnumerator<SseItem<string>> events)
+    {
+        Assert.True(await events.MoveNextAsync().AsTask().WaitAsync(EventWaitLimit, TestContext.Current.CancellationToken));
+        return events.Current.EventType;
+    }
 
     private sealed record SearchBody(
         string FromLocation,
