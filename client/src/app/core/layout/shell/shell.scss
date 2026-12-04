@@ -45,6 +45,16 @@
 
 .nav-link {
   @include mixins.touch-target;
+
+  @include breakpoints.below(breakpoints.$tablet) {
+    @include mat.button-overrides(
+      (
+        text-with-icon-horizontal-padding: 0,
+        text-icon-offset: 0,
+        text-icon-spacing: 0,
+      )
+    );
+  }
 }
 
 .nav-label {
