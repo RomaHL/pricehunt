@@ -14,11 +14,20 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
-import { MatListModule } from '@angular/material/list';
+import { MatSelectModule } from '@angular/material/select';
 import { Port } from '../../../../core/api/locations.api';
 import { SearchRequest } from '../../../../core/api/search.api';
 import { SupplierSummary } from '../../../../core/api/suppliers.api';
-import { PortInput, displayPort, filterPorts, toSearchRequest } from './search-form.model';
+import {
+  ALL_SUPPLIERS_OPTION,
+  PortInput,
+  displayPort,
+  filterPorts,
+  fromSupplierSelectValue,
+  supplierSummary,
+  toSearchRequest,
+  toSupplierSelectValue,
+} from './search-form.model';
 import {
   NO_SUPPLIER_SELECTED,
   PORT_NOT_SELECTED,
@@ -38,7 +47,7 @@ import {
     MatDatepickerModule,
     MatFormFieldModule,
     MatInputModule,
-    MatListModule,
+    MatSelectModule,
   ],
   templateUrl: './search-form.html',
   styleUrl: './search-form.scss',
@@ -53,6 +62,7 @@ export class SearchForm {
   protected readonly errors = { PORT_NOT_SELECTED, SAME_PORTS, NO_SUPPLIER_SELECTED };
   protected readonly displayPort = displayPort;
   protected readonly toErrorStateMatcher = new ParentErrorStateMatcher(SAME_PORTS);
+  protected readonly allSuppliersOption = ALL_SUPPLIERS_OPTION;
 
   private readonly formBuilder = inject(NonNullableFormBuilder);
 
@@ -75,21 +85,34 @@ export class SearchForm {
   protected readonly fromOptions = computed(() => filterPorts(this.locations(), this.fromInput()));
   protected readonly toOptions = computed(() => filterPorts(this.locations(), this.toInput()));
 
+  protected readonly supplierSelect = this.formBuilder.control<readonly string[]>(
+    [],
+    atLeastOneSelected,
+  );
+  private readonly selectedSupplierIds = toSignal(this.form.controls.supplierIds.valueChanges, {
+    initialValue: this.form.controls.supplierIds.value,
+  });
+  protected readonly supplierSummary = computed(() =>
+    supplierSummary(this.selectedSupplierIds(), this.suppliers()),
+  );
+
   constructor() {
     effect(() => {
       const supplierIds = this.form.controls.supplierIds;
       if (supplierIds.pristine) {
-        supplierIds.setValue(this.allSupplierIds());
+        this.setSuppliers(this.allSupplierIds());
       }
     });
   }
 
-  protected selectAllSuppliers(): void {
-    this.setSuppliers(this.allSupplierIds());
-  }
-
-  protected selectNoSuppliers(): void {
-    this.setSuppliers([]);
+  // Runs after the select has written its new value but before supplierIds changes,
+  // so supplierIds still holds the previous selection to tell a Select all click apart.
+  protected changeSuppliers(selectValue: readonly string[]): void {
+    const supplierIds = this.form.controls.supplierIds;
+    this.setSuppliers(
+      fromSupplierSelectValue(selectValue, supplierIds.value, this.allSupplierIds()),
+    );
+    supplierIds.markAsDirty();
   }
 
   protected submit(): void {
@@ -109,9 +132,7 @@ export class SearchForm {
   }
 
   private setSuppliers(ids: readonly string[]): void {
-    const supplierIds = this.form.controls.supplierIds;
-    supplierIds.setValue(ids);
-    supplierIds.markAsDirty();
-    supplierIds.markAsTouched();
+    this.form.controls.supplierIds.setValue(ids);
+    this.supplierSelect.setValue(toSupplierSelectValue(ids, this.allSupplierIds()));
   }
 }

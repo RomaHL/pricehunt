@@ -36,7 +36,7 @@
     }
   </mat-form-field>
 
-  <mat-form-field class="field field--wide">
+  <mat-form-field class="field">
     <mat-label>Dates</mat-label>
     <mat-date-range-input formGroupName="dates" [rangePicker]="datesPicker">
       <input matStartDate formControlName="start" placeholder="From date" />
@@ -62,36 +62,23 @@
     }
   </mat-form-field>
 
-  <div class="suppliers field--wide" role="group" aria-labelledby="suppliers-label">
-    <div class="suppliers-header">
-      <span id="suppliers-label" class="suppliers-label">Suppliers</span>
-      <div class="suppliers-actions">
-        <button mat-button type="button" class="button" (click)="selectAllSuppliers()">
-          Select all
-        </button>
-        <button mat-button type="button" class="button" (click)="selectNoSuppliers()">
-          Select none
-        </button>
-      </div>
-    </div>
-    <mat-selection-list
-      class="supplier-list"
-      formControlName="supplierIds"
-      aria-labelledby="suppliers-label"
+  <mat-form-field class="field">
+    <mat-label>Suppliers</mat-label>
+    <mat-select
+      multiple
+      [formControl]="supplierSelect"
+      (selectionChange)="changeSuppliers($event.value)"
     >
+      <mat-select-trigger>{{ supplierSummary() }}</mat-select-trigger>
+      <mat-option class="all-option" [value]="allSuppliersOption">Select all</mat-option>
       @for (supplier of suppliers(); track supplier.id) {
-        <mat-list-option [value]="supplier.id" togglePosition="before">
-          {{ supplier.name }}
-        </mat-list-option>
+        <mat-option [value]="supplier.id">{{ supplier.name }}</mat-option>
       }
-    </mat-selection-list>
-    @if (
-      form.controls.supplierIds.touched &&
-      form.controls.supplierIds.hasError(errors.NO_SUPPLIER_SELECTED)
-    ) {
-      <p class="suppliers-error" role="alert">Select at least one supplier.</p>
+    </mat-select>
+    @if (supplierSelect.hasError(errors.NO_SUPPLIER_SELECTED)) {
+      <mat-error>Select at least one supplier.</mat-error>
     }
-  </div>
+  </mat-form-field>
 
   <div class="actions field--wide">
     <button mat-flat-button type="submit" class="button">Search</button>

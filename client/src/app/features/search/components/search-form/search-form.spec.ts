@@ -6,7 +6,7 @@ import { MatButtonHarness } from '@angular/material/button/testing';
 import { provideNativeDateAdapter } from '@angular/material/core';
 import { MatDateRangeInputHarness } from '@angular/material/datepicker/testing';
 import { MatFormFieldHarness } from '@angular/material/form-field/testing';
-import { MatSelectionListHarness } from '@angular/material/list/testing';
+import { MatSelectHarness } from '@angular/material/select/testing';
 import { Port } from '../../../../core/api/locations.api';
 import { SearchRequest } from '../../../../core/api/search.api';
 import { SupplierSummary } from '../../../../core/api/suppliers.api';
@@ -57,6 +57,10 @@ describe('SearchForm', () => {
     await (await loader.getHarness(MatButtonHarness.with({ text }))).click();
   }
 
+  async function supplierSelect(): Promise<MatSelectHarness> {
+    return loader.getHarness(MatSelectHarness);
+  }
+
   async function errorTexts(): Promise<string[]> {
     const fields = await loader.getAllHarnesses(MatFormFieldHarness);
     const texts = await Promise.all(fields.map((field) => field.getTextErrors()));
@@ -64,9 +68,38 @@ describe('SearchForm', () => {
   }
 
   it('selects every supplier once the list arrives', async () => {
-    const list = await loader.getHarness(MatSelectionListHarness);
+    const select = await supplierSelect();
+    await select.open();
 
-    expect(await list.getItems({ selected: true })).toHaveLength(suppliers.length);
+    expect(await select.getValueText()).toBe('All suppliers');
+    expect(await select.getOptions({ isSelected: true })).toHaveLength(suppliers.length + 1);
+  });
+
+  it('clears and restores every supplier with Select all', async () => {
+    const select = await supplierSelect();
+    await select.open();
+
+    await select.clickOptions({ text: 'Select all' });
+    expect(await select.getOptions({ isSelected: true })).toHaveLength(0);
+
+    await select.clickOptions({ text: 'Coralbay Lines' });
+    expect(await select.getValueText()).toBe('Coralbay Lines');
+
+    await select.clickOptions({ text: 'Select all' });
+    expect(await select.getValueText()).toBe('All suppliers');
+    expect(await select.getOptions({ isSelected: true })).toHaveLength(suppliers.length + 1);
+  });
+
+  it('checks Select all again once the last missing supplier is ticked', async () => {
+    const select = await supplierSelect();
+    await select.open();
+    await select.clickOptions({ text: 'Driftwood Cargo' });
+
+    expect(await (await select.getOptions({ text: 'Select all' }))[0].isSelected()).toBe(false);
+    expect(await select.getValueText()).toBe('Bluewake Freight, Coralbay Lines');
+
+    await select.clickOptions({ text: 'Driftwood Cargo' });
+    expect(await (await select.getOptions({ text: 'Select all' }))[0].isSelected()).toBe(true);
   });
 
   it('does not emit an empty form and shows what is missing', async () => {
@@ -84,8 +117,10 @@ describe('SearchForm', () => {
     await choosePort(0, 'Rotter', /Rotterdam/);
     await choosePort(1, 'china', /Shanghai/);
     await enterDates('12/10/2026', '12/20/2026');
-    const list = await loader.getHarness(MatSelectionListHarness);
-    await list.deselectItems({ text: 'Coralbay Lines' });
+    const select = await supplierSelect();
+    await select.open();
+    await select.clickOptions({ text: 'Coralbay Lines' });
+    await select.close();
 
     await clickButton('Search');
 
@@ -123,13 +158,14 @@ describe('SearchForm', () => {
   });
 
   it('rejects an empty supplier selection', async () => {
-    await clickButton('Select none');
+    const select = await supplierSelect();
+    await select.open();
+    await select.clickOptions({ text: 'Select all' });
+    await select.close();
 
     await clickButton('Search');
 
     expect(emitted).toEqual([]);
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
-      'Select at least one supplier.',
-    );
+    expect(await errorTexts()).toContain('Select at least one supplier.');
   });
 });

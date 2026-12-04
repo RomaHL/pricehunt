@@ -12,6 +12,8 @@ export interface SearchFormValue {
   readonly supplierIds: readonly string[];
 }
 
+export const ALL_SUPPLIERS_OPTION = '*all-suppliers';
+
 export function isPort(value: unknown): value is Port {
   return typeof value === 'object' && value !== null && 'code' in value;
 }
@@ -51,4 +53,41 @@ export function toSearchRequest(
       .filter((supplier) => value.supplierIds.includes(supplier.id))
       .map((supplier) => supplier.id),
   };
+}
+
+export function allSelected(selectedIds: readonly string[], allIds: readonly string[]): boolean {
+  return allIds.length > 0 && allIds.every((id) => selectedIds.includes(id));
+}
+
+export function toSupplierSelectValue(
+  selectedIds: readonly string[],
+  allIds: readonly string[],
+): readonly string[] {
+  return allSelected(selectedIds, allIds) ? [ALL_SUPPLIERS_OPTION, ...selectedIds] : selectedIds;
+}
+
+export function fromSupplierSelectValue(
+  selectValue: readonly string[],
+  previousIds: readonly string[],
+  allIds: readonly string[],
+): readonly string[] {
+  const allOptionChecked = selectValue.includes(ALL_SUPPLIERS_OPTION);
+  if (allOptionChecked !== allSelected(previousIds, allIds)) {
+    return allOptionChecked ? allIds : [];
+  }
+  return selectValue.filter((id) => id !== ALL_SUPPLIERS_OPTION);
+}
+
+export function supplierSummary(
+  selectedIds: readonly string[],
+  suppliers: readonly SupplierSummary[],
+): string {
+  const allIds = suppliers.map((supplier) => supplier.id);
+  if (allSelected(selectedIds, allIds)) {
+    return 'All suppliers';
+  }
+  return suppliers
+    .filter((supplier) => selectedIds.includes(supplier.id))
+    .map((supplier) => supplier.name)
+    .join(', ');
 }

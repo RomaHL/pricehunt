@@ -1,6 +1,15 @@
 import { Port } from '../../../../core/api/locations.api';
 import { SupplierSummary } from '../../../../core/api/suppliers.api';
-import { SearchFormValue, displayPort, filterPorts, toSearchRequest } from './search-form.model';
+import {
+  ALL_SUPPLIERS_OPTION,
+  SearchFormValue,
+  displayPort,
+  filterPorts,
+  fromSupplierSelectValue,
+  supplierSummary,
+  toSearchRequest,
+  toSupplierSelectValue,
+} from './search-form.model';
 
 const rotterdam: Port = { code: 'NLRTM', name: 'Rotterdam', country: 'Netherlands' };
 const shanghai: Port = { code: 'CNSHA', name: 'Shanghai', country: 'China' };
@@ -70,5 +79,54 @@ describe('displayPort', () => {
     expect(displayPort(rotterdam)).toBe('Rotterdam (NLRTM)');
     expect(displayPort('Rot')).toBe('Rot');
     expect(displayPort(null)).toBe('');
+  });
+});
+
+describe('supplier select value', () => {
+  const allIds = suppliers.map((supplier) => supplier.id);
+
+  it('checks Select all only when every supplier is selected', () => {
+    expect(toSupplierSelectValue(allIds, allIds)).toEqual([ALL_SUPPLIERS_OPTION, ...allIds]);
+    expect(toSupplierSelectValue(['bluewake'], allIds)).toEqual(['bluewake']);
+    expect(toSupplierSelectValue([], [])).toEqual([]);
+  });
+
+  it('selects every supplier when Select all is checked', () => {
+    expect(
+      fromSupplierSelectValue([ALL_SUPPLIERS_OPTION, 'bluewake'], ['bluewake'], allIds),
+    ).toEqual(allIds);
+  });
+
+  it('clears the selection when Select all is unchecked', () => {
+    expect(fromSupplierSelectValue(allIds, allIds, allIds)).toEqual([]);
+  });
+
+  it('keeps the other suppliers when one is unticked from a full selection', () => {
+    expect(
+      fromSupplierSelectValue([ALL_SUPPLIERS_OPTION, 'bluewake', 'driftwood'], allIds, allIds),
+    ).toEqual(['bluewake', 'driftwood']);
+  });
+
+  it('takes a ticked supplier as it is', () => {
+    expect(fromSupplierSelectValue(['bluewake', 'coralbay'], ['bluewake'], allIds)).toEqual([
+      'bluewake',
+      'coralbay',
+    ]);
+  });
+});
+
+describe('supplierSummary', () => {
+  it('says All suppliers when every supplier is selected', () => {
+    expect(supplierSummary(['driftwood', 'bluewake', 'coralbay'], suppliers)).toBe('All suppliers');
+  });
+
+  it('lists the selected suppliers in catalog order', () => {
+    expect(supplierSummary(['driftwood', 'bluewake'], suppliers)).toBe(
+      'Bluewake Freight, Driftwood Cargo',
+    );
+  });
+
+  it('is empty when nothing is selected', () => {
+    expect(supplierSummary([], suppliers)).toBe('');
   });
 });

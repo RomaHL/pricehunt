@@ -36,9 +36,11 @@ test('a second search started mid-way shows only its own results', async ({ page
   await expect(page.locator('ph-result-card').first()).toBeVisible();
   await expect(page.getByRole('button', { name: 'Cancel' })).toBeVisible();
 
-  await page.getByRole('button', { name: 'Select none' }).click();
+  await page.getByRole('combobox', { name: 'Suppliers' }).click();
+  await page.getByRole('option', { name: 'Select all' }).click();
   await page.getByRole('option', { name: 'Bluewake Freight' }).click();
   await page.getByRole('option', { name: 'Coralbay Lines' }).click();
+  await page.keyboard.press('Escape');
   await searchButton(page).click();
 
   await waitForFinalStatus(page, 'Search completed');

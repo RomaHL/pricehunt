@@ -21,37 +21,8 @@
   grid-column: 1 / -1;
 }
 
-.suppliers-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: tokens.$space-2;
-}
-
-.suppliers-label {
-  font: var(--mat-sys-title-small);
-}
-
-.suppliers-actions {
-  display: flex;
-  gap: tokens.$space-1;
-}
-
-.supplier-list {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-
-  @include breakpoints.from(breakpoints.$tablet) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-.suppliers-error {
-  margin: 0;
-  padding-inline: tokens.$space-4;
-  color: var(--mat-sys-error);
-  font: var(--mat-sys-body-small);
+.all-option {
+  border-block-end: tokens.$divider-width solid var(--mat-sys-outline-variant);
 }
 
 .actions {
