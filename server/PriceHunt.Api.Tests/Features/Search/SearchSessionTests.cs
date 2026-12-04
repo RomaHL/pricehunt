@@ -52,6 +52,23 @@ public sealed class SearchSessionTests
     }
 
     [Fact]
+    public async Task Supplier_returning_no_quote_fails_alone()
+    {
+        var session = Start([new SupplierWithoutQuote("empty"), _alpha]);
+        await NextAsync<SearchStartedEvent>(session);
+
+        var failed = await NextAsync<SupplierFailedEvent>(session);
+        _alpha.Respond(100m);
+        var events = await ReadToEndAsync(session);
+        await session.Completion;
+
+        Assert.Equal("empty", failed.SupplierId);
+        Assert.Equal("Supplier error", failed.Reason);
+        Assert.Equal("alpha", Assert.Single(events.OfType<QuoteEvent>()).SupplierId);
+        Assert.Equal(SearchStatus.Completed, Ended(events).Status);
+    }
+
+    [Fact]
     public async Task All_suppliers_answering_gives_completed_with_counts_and_response_times()
     {
         var recorder = new RecordingSearchRecorder();
@@ -235,5 +252,15 @@ public sealed class SearchSessionTests
             _never.Task;
 
         public void Release() => _never.TrySetResult(new SupplierQuote(1m, "USD"));
+    }
+
+    private sealed class SupplierWithoutQuote(string id) : ISupplier
+    {
+        public string Id => id;
+
+        public string Name => $"{id} name";
+
+        public Task<SupplierQuote> GetQuoteAsync(SupplierQuoteRequest request, CancellationToken cancellationToken) =>
+            Task.FromResult<SupplierQuote>(null!);
     }
 }

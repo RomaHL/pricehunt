@@ -168,7 +168,8 @@ internal sealed partial class SearchSession
 
         try
         {
-            var quote = await supplier.GetQuoteAsync(_search.Quote, cancellationToken);
+            var quote = await supplier.GetQuoteAsync(_search.Quote, cancellationToken)
+                ?? throw new InvalidOperationException($"Supplier {supplier.Id} returned no quote.");
             outcome = CreateOutcome(searchSupplier, SupplierOutcomeStatus.Succeeded, startTimestamp, quote, null);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
