@@ -13,6 +13,7 @@ interface SupplierSummary {
 }
 
 const HISTORY_ROUTE_URL = '/history?fromLocation=DEHAM&toLocation=SGSIN';
+const DESKTOP_VIEWPORT = { width: 1280, height: 720 };
 
 test('the history page shows the search and sorts it by price', async ({ page, request }) => {
   const suppliers = (await (await request.get('/api/suppliers')).json()) as SupplierSummary[];
@@ -56,4 +57,33 @@ test('the history page shows the search and sorts it by price', async ({ page, r
     expect(prices.length).toBeGreaterThan(0);
     expect(isAscending(prices)).toBe(true);
   }).toPass();
+});
+
+test('from 960px the history rows scroll inside the table and the paginator stays in view', async ({
+  page,
+}) => {
+  await page.setViewportSize(DESKTOP_VIEWPORT);
+  await page.goto('/search');
+  await fillSearch(page, 'Hamburg', 'Singapore');
+  await searchButton(page).click();
+  await waitForFinalStatus(page, /Search (completed|timed out)/);
+
+  await page.goto(HISTORY_ROUTE_URL);
+  const scrollContainer = page.locator('ph-history-table .scroll-container');
+  await expect(async () => {
+    await page.reload();
+    const overflow = await scrollContainer.evaluate((element) => ({
+      rows: element.scrollHeight - element.clientHeight,
+      page: document.documentElement.scrollHeight - document.documentElement.clientHeight,
+    }));
+    expect(overflow.rows).toBeGreaterThan(0);
+    expect(overflow.page).toBe(0);
+  }).toPass();
+
+  const paginator = page.getByRole('group', { name: 'History pages' });
+  await expect(paginator).toBeInViewport({ ratio: 1 });
+  await scrollContainer.evaluate((element) => element.scrollTo({ top: element.scrollHeight }));
+  await expect(page.locator('tr.row').last()).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('columnheader', { name: 'Date' })).toBeInViewport({ ratio: 1 });
+  await expect(paginator).toBeInViewport({ ratio: 1 });
 });

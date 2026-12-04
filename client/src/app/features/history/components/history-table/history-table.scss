@@ -1,11 +1,18 @@
 @use 'tokens';
 
 :host {
-  display: block;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
 }
 
+// Positioned so the visually hidden text in the rows is clipped here instead of stretching the page.
 .scroll-container {
-  overflow-x: auto;
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
 }
 
 .table {
