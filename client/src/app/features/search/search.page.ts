@@ -7,6 +7,7 @@ import { ResultsList } from './components/results-list/results-list';
 import { SearchForm } from './components/search-form/search-form';
 import { SearchProgress } from './components/search-progress/search-progress';
 import { SupplierStatusStrip } from './components/supplier-status-strip/supplier-status-strip';
+import { SearchDraftStore } from './search-draft.store';
 import { SearchStore } from './search.store';
 
 @Component({
@@ -18,6 +19,7 @@ import { SearchStore } from './search.store';
 })
 export class SearchPage {
   protected readonly store = inject(SearchStore);
+  protected readonly draftStore = inject(SearchDraftStore);
 
   protected readonly locations = toSignal(orEmptyList(inject(LocationsApi).getAll(), 'locations'), {
     initialValue: [],

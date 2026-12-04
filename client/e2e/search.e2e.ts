@@ -50,3 +50,28 @@ test('a second search started mid-way shows only its own results', async ({ page
   const names = await page.locator('ph-result-card .supplier-name').allTextContents();
   expect(names.map((name) => name.trim()).sort()).toEqual(['Bluewake Freight', 'Coralbay Lines']);
 });
+
+test('keeps the form and the results after visiting History', async ({ page }) => {
+  await fillSearch(page, 'Rotterdam', 'Shanghai');
+  await page.getByRole('combobox', { name: 'Suppliers' }).click();
+  await page.getByRole('option', { name: 'Driftwood Cargo' }).click();
+  await page.keyboard.press('Escape');
+  await searchButton(page).click();
+  await waitForFinalStatus(page, /Search (completed|timed out)/);
+  const resultCount = await page.locator('ph-result-card').count();
+
+  const navigation = page.getByRole('navigation', { name: 'Main' });
+  await navigation.getByRole('link', { name: 'History' }).click();
+  await expect(page.getByRole('heading', { name: 'History' })).toBeVisible();
+  await navigation.getByRole('link', { name: 'Search' }).click();
+
+  await expect(page.getByRole('combobox', { name: 'From' })).toHaveValue('Rotterdam (NLRTM)');
+  await expect(page.getByRole('combobox', { name: 'To' })).toHaveValue('Shanghai (CNSHA)');
+  await expect(page.getByPlaceholder('From date')).toHaveValue('12/10/2026');
+  await expect(page.getByPlaceholder('To date')).toHaveValue('12/20/2026');
+  await expect(page.getByRole('combobox', { name: 'Suppliers' })).not.toContainText(
+    'Driftwood Cargo',
+  );
+  await expect(page.getByRole('combobox', { name: 'Suppliers' })).toContainText('Bluewake Freight');
+  await expect(page.locator('ph-result-card')).toHaveCount(resultCount);
+});

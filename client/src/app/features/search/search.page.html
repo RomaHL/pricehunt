@@ -2,6 +2,8 @@
 <ph-search-form
   [locations]="locations()"
   [suppliers]="suppliers()"
+  [draft]="draftStore.draft()"
+  (draftChange)="draftStore.save($event)"
   (searchRequested)="store.search($event)"
 />
 

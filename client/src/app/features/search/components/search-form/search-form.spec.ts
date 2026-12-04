@@ -11,6 +11,7 @@ import { Port } from '../../../../core/api/locations.api';
 import { SearchRequest } from '../../../../core/api/search.api';
 import { SupplierSummary } from '../../../../core/api/suppliers.api';
 import { SearchForm } from './search-form';
+import { SearchFormValue } from './search-form.model';
 
 const ports: readonly Port[] = [
   { code: 'NLRTM', name: 'Rotterdam', country: 'Netherlands' },
@@ -26,19 +27,27 @@ describe('SearchForm', () => {
   let fixture: ComponentFixture<SearchForm>;
   let loader: HarnessLoader;
   let emitted: SearchRequest[];
+  let drafts: SearchFormValue[];
+
+  async function createForm(draft: SearchFormValue | null = null) {
+    fixture = TestBed.createComponent(SearchForm);
+    fixture.componentRef.setInput('locations', ports);
+    fixture.componentRef.setInput('suppliers', suppliers);
+    fixture.componentRef.setInput('draft', draft);
+    emitted = [];
+    drafts = [];
+    fixture.componentInstance.searchRequested.subscribe((request) => emitted.push(request));
+    fixture.componentInstance.draftChange.subscribe((value) => drafts.push(value));
+    loader = TestbedHarnessEnvironment.loader(fixture);
+    await fixture.whenStable();
+  }
 
   beforeEach(async () => {
     TestBed.configureTestingModule({
       imports: [SearchForm],
       providers: [provideNativeDateAdapter()],
     });
-    fixture = TestBed.createComponent(SearchForm);
-    fixture.componentRef.setInput('locations', ports);
-    fixture.componentRef.setInput('suppliers', suppliers);
-    emitted = [];
-    fixture.componentInstance.searchRequested.subscribe((request) => emitted.push(request));
-    loader = TestbedHarnessEnvironment.loader(fixture);
-    await fixture.whenStable();
+    await createForm();
   });
 
   async function choosePort(index: number, text: string, option: string | RegExp) {
@@ -167,5 +176,48 @@ describe('SearchForm', () => {
 
     expect(emitted).toEqual([]);
     expect(await errorTexts()).toContain('Select at least one supplier.');
+  });
+
+  it('fills the form from a saved draft and keeps its suppliers', async () => {
+    await createForm({
+      from: ports[0],
+      to: ports[1],
+      dates: { start: new Date(2026, 11, 10), end: new Date(2026, 11, 20) },
+      supplierIds: ['coralbay'],
+    });
+    const autocompletes = await loader.getAllHarnesses(MatAutocompleteHarness);
+
+    expect(await autocompletes[0].getValue()).toBe('Rotterdam (NLRTM)');
+    expect(await autocompletes[1].getValue()).toBe('Shanghai (CNSHA)');
+    expect(await (await supplierSelect()).getValueText()).toBe('Coralbay Lines');
+
+    await clickButton('Search');
+
+    expect(emitted).toEqual([
+      {
+        fromLocation: 'NLRTM',
+        toLocation: 'CNSHA',
+        fromDate: '2026-12-10',
+        toDate: '2026-12-20',
+        supplierIds: ['coralbay'],
+      },
+    ]);
+  });
+
+  it('selects every supplier when the draft was saved before the list arrived', async () => {
+    await createForm({ from: '', to: '', dates: { start: null, end: null }, supplierIds: [] });
+
+    expect(await (await supplierSelect()).getValueText()).toBe('All suppliers');
+  });
+
+  it('reports every change as a draft', async () => {
+    await choosePort(0, 'Rotter', /Rotterdam/);
+
+    expect(drafts.at(-1)).toEqual({
+      from: ports[0],
+      to: '',
+      dates: { start: null, end: null },
+      supplierIds: suppliers.map((supplier) => supplier.id),
+    });
   });
 });

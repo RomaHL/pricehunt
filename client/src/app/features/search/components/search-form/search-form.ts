@@ -1,13 +1,14 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  OnInit,
   computed,
   effect,
   inject,
   input,
   output,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { outputFromObservable, toSignal } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { MatButtonModule } from '@angular/material/button';
@@ -18,9 +19,11 @@ import { MatSelectModule } from '@angular/material/select';
 import { Port } from '../../../../core/api/locations.api';
 import { SearchRequest } from '../../../../core/api/search.api';
 import { SupplierSummary } from '../../../../core/api/suppliers.api';
+import { map } from 'rxjs';
 import {
   ALL_SUPPLIERS_OPTION,
   PortInput,
+  SearchFormValue,
   displayPort,
   filterPorts,
   fromSupplierSelectValue,
@@ -53,9 +56,10 @@ import {
   styleUrl: './search-form.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class SearchForm {
+export class SearchForm implements OnInit {
   readonly locations = input<readonly Port[]>([]);
   readonly suppliers = input<readonly SupplierSummary[]>([]);
+  readonly draft = input<SearchFormValue | null>(null);
 
   readonly searchRequested = output<SearchRequest>();
 
@@ -82,6 +86,10 @@ export class SearchForm {
   private readonly fromInput = toSignal(this.form.controls.from.valueChanges, { initialValue: '' });
   private readonly toInput = toSignal(this.form.controls.to.valueChanges, { initialValue: '' });
 
+  readonly draftChange = outputFromObservable<SearchFormValue>(
+    this.form.valueChanges.pipe(map(() => this.form.getRawValue())),
+  );
+
   protected readonly fromOptions = computed(() => filterPorts(this.locations(), this.fromInput()));
   protected readonly toOptions = computed(() => filterPorts(this.locations(), this.toInput()));
 
@@ -103,6 +111,19 @@ export class SearchForm {
         this.setSuppliers(this.allSupplierIds());
       }
     });
+  }
+
+  ngOnInit(): void {
+    const draft = this.draft();
+    if (!draft) {
+      return;
+    }
+    const { supplierIds, ...rest } = draft;
+    this.form.patchValue(rest);
+    if (supplierIds.length > 0) {
+      this.setSuppliers(supplierIds);
+      this.form.controls.supplierIds.markAsDirty();
+    }
   }
 
   // Runs after the select has written its new value but before supplierIds changes,
