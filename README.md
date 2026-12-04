@@ -126,7 +126,7 @@ More in [DESIGN.md 5.6](docs/DESIGN.md#56-persistence).
 - **Config-driven suppliers.** One `SimulatedSupplier` class with `Normal`, `Flaky` and `Silent` behaviour. Adding a supplier is one entry in `appsettings.json`.
 - **Channel fan-in** instead of a `Task.WhenAny` loop: arrival order, one database writer and a clean end signal.
 - **First-wins end reason.** The deadline and the client abort race through one compare-exchange, so the final status is always defined.
-- **Publish, then persist.** Streaming speed comes first. A database error is logged and does not break the stream.
+- **Publish, then persist in a separate saving task.** Streaming speed comes first: a slow database delays neither the next price nor the final status. A database error is logged and does not break the stream.
 - **`TimeProvider` everywhere**, so timeouts are tested with a fake clock and no real waiting.
 - **Signal stores, no NgRx**, and **the URL as history state**, so filters, sort and page survive reload and can be shared.
 
