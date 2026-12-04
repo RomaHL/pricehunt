@@ -532,6 +532,7 @@ client/src/
 │   │   ├── time/                        # local-date.ts (calendar days), CLOCK token
 │   │   ├── theme/                       # theme.ts (pure), ThemeStore, THEME_STORAGE and
 │   │   │                                # SYSTEM_PREFERS_DARK tokens
+│   │   ├── forms/                       # provideFormFieldDefaults() (outline appearance)
 │   │   └── layout/                      # shell with toolbar and navigation, breakpoints.ts
 │   │                                    # (PHONE_MEDIA_QUERY, COMPACT_MEDIA_QUERY)
 │   ├── features/
@@ -626,6 +627,7 @@ The progress area (`SearchProgress`) shows "5 of 7 suppliers responded", the fai
 
 - Mobile first. Breakpoints: `< 600px` phone, `600-959px` tablet, `>= 960px` desktop, defined once in `_breakpoints.scss`.
 - Usable at 360 px: no horizontal page scroll, touch targets at least 44 px.
+- Form fields use the outline appearance everywhere (`provideFormFieldDefaults()` from `core/forms`, provided by the search and history routes rather than `app.config.ts`, so Material's form field stays out of the initial bundle): transparent background, a border on all sides and a label that floats into the border.
 - Search: form in one column on phones with a full-width Search button; from 600px two columns (from | to, then the date range and the supplier list across both columns, suppliers in two columns) with the buttons right-aligned. Results are one `ResultCard` component: a card on phones (rank, supplier and response time, price on the right), a single row from 600px. The progress area sticks below the toolbar while scrolling (`sticky-below-toolbar` mixin); the toolbar heights are tokens applied to `mat-toolbar` with `mat.toolbar-overrides`, so the sticky offset and the toolbar cannot drift apart. The supplier strip scrolls with the results to keep the sticky area small.
 - History: filters in a collapsible `mat-expansion-panel` on phones (collapsed, showing the date range), in a grid of one, two and three columns otherwise. Below 960px the table becomes a card list (one button per row) with a sort select and a paginator without the page size: at tablet widths the five columns did not fit and Price and Response time ended up behind an inner scroll. From 960px the table scrolls inside its own container if it ever does not fit, never the page. The toolbar holds the brand, the two navigation links and the theme toggle (6.11); below 600px the links show only their icons and keep their labels as visually hidden text, because brand, labelled links and toggle do not fit at 360px. The structural switches use CDK `BreakpointObserver` with `PHONE_MEDIA_QUERY` (filters panel, mirrors `$tablet`) and `COMPACT_MEDIA_QUERY` (card list, mirrors `$desktop`) from `core/layout/breakpoints.ts`; spacing and layout use SCSS mixins.
 
