@@ -138,4 +138,21 @@ describe('HistoryTable', () => {
     expect(cell?.textContent).toContain('No response time');
     expect(cell?.querySelector('[aria-label]')).toBeNull();
   });
+
+  it('shows the first row of a new page or order instead of keeping the old scroll offset', async () => {
+    const container: HTMLElement = fixture.nativeElement.querySelector('.scroll-container');
+    const scrollTops: number[] = [];
+    Object.defineProperty(container, 'scrollTop', {
+      configurable: true,
+      get: () => 0,
+      set: (value: number) => scrollTops.push(value),
+    });
+
+    fixture.componentRef.setInput('page', 2);
+    await fixture.whenStable();
+    fixture.componentRef.setInput('sort', { by: 'price', direction: 'asc' });
+    await fixture.whenStable();
+
+    expect(scrollTops).toEqual([0, 0]);
+  });
 });

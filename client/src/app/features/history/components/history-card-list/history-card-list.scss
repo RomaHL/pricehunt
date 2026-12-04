@@ -6,6 +6,7 @@
 }
 
 .sort {
+  @include mixins.scroll-margin-below-toolbar;
   width: 100%;
 }
 

@@ -1,4 +1,4 @@
-<mat-form-field class="sort">
+<mat-form-field #top class="sort">
   <mat-label>Sort by</mat-label>
   <mat-select [value]="selectedSortKey()" (selectionChange)="changeSort($event)">
     @for (option of sortOptions; track option.key) {

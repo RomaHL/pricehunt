@@ -34,6 +34,14 @@
   border: 0;
 }
 
+@mixin scroll-margin-below-toolbar {
+  scroll-margin-block-start: tokens.$toolbar-height-phone + tokens.$space-4;
+
+  @include breakpoints.from(breakpoints.$tablet) {
+    scroll-margin-block-start: tokens.$toolbar-height + tokens.$space-4;
+  }
+}
+
 @mixin sticky-below-toolbar {
   position: sticky;
   top: tokens.$toolbar-height-phone;

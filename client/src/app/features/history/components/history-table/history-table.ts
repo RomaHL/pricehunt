@@ -1,5 +1,13 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  afterRenderEffect,
+  input,
+  output,
+  viewChild,
+} from '@angular/core';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatSortModule, Sort } from '@angular/material/sort';
 import { MatTableModule } from '@angular/material/table';
@@ -37,6 +45,16 @@ export class HistoryTable {
 
   protected readonly columns: readonly HistorySortBy[] = SORT_COLUMNS;
   protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS;
+
+  private readonly scrollContainer = viewChild.required<ElementRef<HTMLElement>>('scrollContainer');
+
+  constructor() {
+    afterRenderEffect(() => {
+      this.page();
+      this.sort();
+      this.scrollContainer().nativeElement.scrollTop = 0;
+    });
+  }
 
   protected changeSort({ active, direction }: Sort): void {
     const by = SORT_COLUMNS.find((column) => column === active);

@@ -1,5 +1,14 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  afterRenderEffect,
+  computed,
+  input,
+  output,
+  viewChild,
+} from '@angular/core';
 import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
@@ -40,6 +49,24 @@ export class HistoryCardList {
   protected readonly sortOptions = SORT_OPTIONS;
   protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS;
   protected readonly selectedSortKey = computed(() => sortKey(this.sort()));
+
+  private readonly top = viewChild.required('top', { read: ElementRef<HTMLElement> });
+
+  constructor() {
+    afterRenderEffect(() => {
+      this.page();
+      this.sort();
+      this.revealTopIfScrolledPast();
+    });
+  }
+
+  private revealTopIfScrolledPast(): void {
+    const top: HTMLElement = this.top().nativeElement;
+    const coveredByToolbar = parseFloat(getComputedStyle(top).scrollMarginBlockStart) || 0;
+    if (top.getBoundingClientRect().top < coveredByToolbar) {
+      top.scrollIntoView({ block: 'start' });
+    }
+  }
 
   protected changeSort(event: MatSelectChange<string>): void {
     const option = SORT_OPTIONS.find(({ key }) => key === event.value);

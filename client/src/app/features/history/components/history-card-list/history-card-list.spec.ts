@@ -82,4 +82,37 @@ describe('HistoryCardList', () => {
 
     expect(selected.map((card) => card.id)).toEqual([2]);
   });
+
+  describe('on a new page', () => {
+    let top: HTMLElement;
+    let scrollIntoView: ReturnType<typeof vi.fn<(options?: ScrollIntoViewOptions) => void>>;
+
+    beforeEach(() => {
+      top = fixture.nativeElement.querySelector('.sort');
+      scrollIntoView = vi.fn<(options?: ScrollIntoViewOptions) => void>();
+      top.scrollIntoView = scrollIntoView;
+    });
+
+    function placeTopAt(y: number): void {
+      top.getBoundingClientRect = () => new DOMRect(0, y, 300, 56);
+    }
+
+    it('brings the top of the list back into view when it was scrolled past', async () => {
+      placeTopAt(-800);
+
+      fixture.componentRef.setInput('page', 2);
+      await fixture.whenStable();
+
+      expect(scrollIntoView).toHaveBeenCalledExactlyOnceWith({ block: 'start' });
+    });
+
+    it('leaves the page where it is when the top of the list is visible', async () => {
+      placeTopAt(120);
+
+      fixture.componentRef.setInput('page', 2);
+      await fixture.whenStable();
+
+      expect(scrollIntoView).not.toHaveBeenCalled();
+    });
+  });
 });
